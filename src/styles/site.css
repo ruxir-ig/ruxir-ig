@@ -160,6 +160,29 @@
   display: inline-block;
 }
 
+.hero__motion-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 1.5rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  color: var(--ink-faint);
+  text-decoration: none;
+  text-shadow: 0 1px 18px color-mix(in oklab, var(--bg) 75%, transparent);
+}
+
+.hero__motion-link span {
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+
+.hero__motion-link:hover {
+  color: var(--accent);
+}
+
 /* iOS-style squircle bubble that floats above the label on hover */
 .hero__link-bubble {
   position: absolute;

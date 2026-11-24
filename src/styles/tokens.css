@@ -49,6 +49,27 @@
   --z-nav: 40;
   --z-shader: 0;
   --z-content: 1;
+
+  /* Sakuga VFX controls — the site's Ink palette. :where(:root) defaults in the
+     component files have zero specificity, so these win everywhere. */
+  --sk-card: oklch(0.24 0.025 250);
+  --sk-ink: oklch(0.94 0.012 95);
+  --sk-dim: oklch(0.72 0.02 240);
+  --sk-soft: oklch(0.32 0.03 250);
+  --sk-pri: oklch(0.68 0.13 48);
+  --sk-pri-ink: oklch(0.18 0.03 250);
+  --sk-acc: oklch(0.78 0.12 70);
+  --sk-track: oklch(0.32 0.025 250);
+  --sk-r: 10px;
+  --sk-bw: 2.6px;
+  --sk-sh: 4px 5px 0 oklch(0.12 0.02 250);
+  --sk-btn-sh: var(--sk-sh);
+  --sk-btn-line: var(--sk-ink);
+  --sk-alt-sh: var(--sk-sh);
+  --sk-alt-line: var(--sk-ink);
+  --sk-tick: var(--sk-acc);
+  --sk-fill: var(--sk-acc);
+  --sk-on-pri: oklch(0.18 0.03 250);
 }
 
 @media (prefers-reduced-transparency: reduce) {

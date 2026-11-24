@@ -1,0 +1,217 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/sakuga.css';
+---
+
+<Base title="Motion Lab — Ruchir Kalokhe" description="Twelve ordinary controls that react like anime. A playground for the Sakuga VFX custom elements.">
+  <div class="sakuga-wrap">
+    <a class="sakuga-back" href="/">← back to the index</a>
+
+    <header class="sakuga-head">
+      <div>
+        <h1 class="sakuga-title">Sakuga</h1>
+        <p class="sakuga-lede">
+          Twelve ordinary controls that refuse to behave like ordinary controls. Springs give them
+          squash and overshoot; a single canvas over the page draws the smoke, impact bursts,
+          splashes and slashes — with the lettering to match. Press, drag, flip, type.
+        </p>
+      </div>
+      <div class="sakuga-themes" role="group" aria-label="Effect palette">
+        <button class="sakuga-theme" type="button" data-theme="ink" aria-pressed="true">Ink</button>
+        <button class="sakuga-theme" type="button" data-theme="original" aria-pressed="false">Original</button>
+      </div>
+    </header>
+
+    <main class="sakuga-grid">
+      <section class="sakuga-card" data-card="primary">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Primary button</h2><span class="sakuga-card__tag">&lt;sakuga-button&gt;</span></div>
+        <p class="sakuga-card__how">Press it. The page throws an impact frame.</p>
+        <div class="sakuga-card__stage"><sakuga-button>Confirm</sakuga-button></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="secondary">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Secondary button</h2><span class="sakuga-card__tag">&lt;sakuga-button&gt;</span></div>
+        <p class="sakuga-card__how">A quieter squash, for the smaller decisions.</p>
+        <div class="sakuga-card__stage"><sakuga-button variant="secondary">Cancel</sakuga-button></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="toggle">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Toggle</h2><span class="sakuga-card__tag">&lt;sakuga-toggle&gt;</span></div>
+        <p class="sakuga-card__how">Flip it. The knob smears, then splashes.</p>
+        <div class="sakuga-card__stage"><sakuga-toggle label="Notifications"></sakuga-toggle></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="slider">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Slider</h2><span class="sakuga-card__tag">&lt;sakuga-slider&gt;</span></div>
+        <p class="sakuga-card__how">Drag fast and let go while it is still moving.</p>
+        <div class="sakuga-card__stage"><sakuga-slider value="30" label="Volume"></sakuga-slider></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="checkbox">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Checkbox</h2><span class="sakuga-card__tag">&lt;sakuga-checkbox&gt;</span></div>
+        <p class="sakuga-card__how">Tick it. Two crescents swing round and the tick draws itself.</p>
+        <div class="sakuga-card__stage"><sakuga-checkbox>Remember me</sakuga-checkbox></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="radio">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Radio</h2><span class="sakuga-card__tag">&lt;sakuga-radio&gt;</span></div>
+        <p class="sakuga-card__how">Pick the other one. A hollow ポン pops up.</p>
+        <div class="sakuga-card__stage">
+          <sakuga-radio label="Plan"><option value="a" selected>Option A</option><option value="b">Option B</option></sakuga-radio>
+        </div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="input">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Text input</h2><span class="sakuga-card__tag">&lt;sakuga-input&gt;</span></div>
+        <p class="sakuga-card__how">Focus it and type. Every key kicks up dust.</p>
+        <div class="sakuga-card__stage"><sakuga-input label="Text" placeholder="Type something"></sakuga-input></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="tabs">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Tabs</h2><span class="sakuga-card__tag">&lt;sakuga-tabs&gt;</span></div>
+        <p class="sakuga-card__how">Pick another tab, or use the arrow keys.</p>
+        <div class="sakuga-card__stage">
+          <sakuga-tabs label="Sections"><option>Home</option><option>Profile</option><option>Settings</option></sakuga-tabs>
+        </div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card sakuga-card--wide" data-card="progress">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Progress</h2><span class="sakuga-card__tag">&lt;sakuga-progress&gt;</span></div>
+        <p class="sakuga-card__how">A storm cloud rides the bar. Click to replay the load.</p>
+        <div class="sakuga-card__stage"><sakuga-progress demo="" label="Loading"></sakuga-progress></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="rating">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Rating</h2><span class="sakuga-card__tag">&lt;sakuga-rating&gt;</span></div>
+        <p class="sakuga-card__how">Give it five.</p>
+        <div class="sakuga-card__stage"><sakuga-rating label="Rating"></sakuga-rating></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="toast">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Toast</h2><span class="sakuga-card__tag">&lt;sakuga-toast&gt;</span></div>
+        <p class="sakuga-card__how">Press Save. It streaks in as a smear.</p>
+        <div class="sakuga-card__stage sakuga-card__stage--row">
+          <sakuga-button variant="secondary" data-save>Save</sakuga-button>
+          <sakuga-toast></sakuga-toast>
+        </div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+
+      <section class="sakuga-card" data-card="tooltip">
+        <div class="sakuga-card__head"><h2 class="sakuga-card__title">Tooltip</h2><span class="sakuga-card__tag">&lt;sakuga-tooltip&gt;</span></div>
+        <p class="sakuga-card__how">Hover, focus or tap the button.</p>
+        <div class="sakuga-card__stage"><sakuga-tooltip text="Helpful hint!"></sakuga-tooltip></div>
+        <p class="sakuga-card__said" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <p class="sakuga-note">
+      Components by <a href="https://github.com/finktheartist/sakuga-vfx" target="_blank" rel="noopener noreferrer">finktheartist/sakuga-vfx</a>.
+      Each is a single dependency-free file loaded with a plain script tag; every colour is a
+      <code>--sk-*</code> variable, and the drawing palette is live-editable through
+      <code>SakugaFX.P</code>. Effects render on one fixed canvas and switch off under
+      <code>prefers-reduced-motion</code>.
+    </p>
+  </div>
+
+  {
+    [
+      'button',
+      'toggle',
+      'slider',
+      'checkbox',
+      'radio',
+      'input',
+      'tabs',
+      'progress',
+      'rating',
+      'toast',
+      'tooltip',
+    ].map((id) => <script is:inline src={`/sakuga/${id}/${id}.js`}></script>)
+  }
+
+  <script is:inline>
+    (function () {
+      var cards = document.querySelectorAll('[data-card]');
+      function say(id, text) {
+        var card = document.querySelector('[data-card="' + id + '"]');
+        if (card) card.querySelector('.sakuga-card__said').textContent = text;
+      }
+
+      // The original effect palette, kept so the switch can put it back.
+      var INK = { fill: '#f6f1e6', shade: '#848d99', line: '#080c13', accent: '#e0894c', sfx: ['#f6f1e6', '#080c13'] };
+      var ORIGINAL = { fill: '#ffffff', shade: '#b8b3ff', line: '#5a4fd8', accent: '#ff5fa8', sfx: ['#1d1a4a', '#ffffff'] };
+      var themeButtons = document.querySelectorAll('.sakuga-theme');
+
+      function setTheme(name) {
+        document.documentElement.dataset.sakugaTheme = name;
+        themeButtons.forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.theme === name));
+        });
+        var P = window.SakugaFX && window.SakugaFX.P;
+        if (!P) return;
+        var p = name === 'ink' ? INK : ORIGINAL;
+        P.fill = p.fill; P.shade = p.shade; P.line = p.line; P.accent = p.accent; P.sfx = p.sfx;
+      }
+      themeButtons.forEach(function (b) {
+        b.addEventListener('click', function () { setTheme(b.dataset.theme); });
+      });
+      setTheme('ink');
+
+      var primary = document.querySelector('[data-card="primary"] sakuga-button');
+      primary.addEventListener('click', function () {
+        say('primary', 'impact frame landed');
+        setTimeout(function () { primary.done(); }, 760);
+      });
+      document.querySelector('[data-card="secondary"] sakuga-button')
+        .addEventListener('click', function () { say('secondary', 'clicked'); });
+
+      ['toggle', 'checkbox'].forEach(function (id) {
+        var el = document.querySelector('[data-card="' + id + '"] sakuga-' + id);
+        el.addEventListener('change', function () { say(id, 'change: ' + (el.checked ? 'on' : 'off')); });
+      });
+
+      var slider = document.querySelector('[data-card="slider"] sakuga-slider');
+      slider.addEventListener('input', function () { say('slider', 'input: ' + slider.value + (slider.unit || '')); });
+      slider.addEventListener('change', function () { say('slider', 'change: ' + slider.value + (slider.unit || '')); });
+
+      var radio = document.querySelector('[data-card="radio"] sakuga-radio');
+      radio.addEventListener('change', function () { say('radio', 'change: ' + radio.value); });
+
+      var input = document.querySelector('[data-card="input"] sakuga-input');
+      input.addEventListener('input', function () { say('input', 'input: "' + input.value.slice(0, 30) + '"'); });
+
+      var tabs = document.querySelector('[data-card="tabs"] sakuga-tabs');
+      tabs.addEventListener('change', function (e) { say('tabs', 'tab: ' + e.detail.label); });
+
+      var progress = document.querySelector('[data-card="progress"] sakuga-progress');
+      progress.addEventListener('sakuga:done', function () { say('progress', 'sakuga:done — load complete'); });
+      progress.addEventListener('click', function () { say('progress', 'loading again…'); });
+
+      var rating = document.querySelector('[data-card="rating"] sakuga-rating');
+      rating.addEventListener('change', function () { say('rating', 'change: ' + rating.value + ' / 5'); });
+
+      var toast = document.querySelector('[data-card="toast"] sakuga-toast');
+      document.querySelector('[data-save]').addEventListener('click', function () {
+        toast.show('Saved successfully!');
+        say('toast', 'toast shown');
+      });
+
+      var tooltip = document.querySelector('[data-card="tooltip"] sakuga-tooltip');
+      ['mouseenter', 'focusin'].forEach(function (e) {
+        tooltip.addEventListener(e, function () { say('tooltip', 'hint opened'); });
+      });
+      tooltip.addEventListener('mouseleave', function () { say('tooltip', ''); });
+    })();
+  </script>
+</Base>

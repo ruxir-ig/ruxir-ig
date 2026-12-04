@@ -2,7 +2,7 @@ export const profile = {
   name: 'Ruchir Kalokhe',
   first: 'Ruchir',
   last: 'Kalokhe',
-  role: 'making stuff with ai',
+  role: 'making stuff 🧑‍🍳',
   tagline:
     'Building backend systems, ML infrastructure, and developer tooling while moving deeper into research.',
   email: 'ruchirkalokhe@gmail.com',

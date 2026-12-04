@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import { posts } from '../../data/site';
+import '../../styles/site.css';
+
+export function getStaticPaths() {
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+---
+
+<Base title={`${post.title} — Ruchir Kalokhe`} description={post.excerpt}>
+  <main class="page post-page">
+    <a class="post-back" href="/#notes">← Notes</a>
+    <article class="post">
+      <h1 class="post__title">{post.title}</h1>
+      <div class="post__body">
+        {post.body.map((paragraph) => <p>{paragraph}</p>)}
+      </div>
+    </article>
+  </main>
+</Base>

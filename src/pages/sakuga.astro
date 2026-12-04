@@ -140,7 +140,9 @@ import '../styles/sakuga.css';
     ].map((id) => <script is:inline src={`/sakuga/${id}/${id}.js`}></script>)
   }
 
-  <script is:inline>
+  <script>
+    import { applySakugaPalette } from '../scripts/sakuga-theme';
+
     (function () {
       var cards = document.querySelectorAll('[data-card]');
       function say(id, text) {
@@ -148,9 +150,6 @@ import '../styles/sakuga.css';
         if (card) card.querySelector('.sakuga-card__said').textContent = text;
       }
 
-      // The original effect palette, kept so the switch can put it back.
-      var INK = { fill: '#f6f1e6', shade: '#848d99', line: '#080c13', accent: '#e0894c', sfx: ['#f6f1e6', '#080c13'] };
-      var ORIGINAL = { fill: '#ffffff', shade: '#b8b3ff', line: '#5a4fd8', accent: '#ff5fa8', sfx: ['#1d1a4a', '#ffffff'] };
       var themeButtons = document.querySelectorAll('.sakuga-theme');
 
       function setTheme(name) {
@@ -158,10 +157,7 @@ import '../styles/sakuga.css';
         themeButtons.forEach(function (b) {
           b.setAttribute('aria-pressed', String(b.dataset.theme === name));
         });
-        var P = window.SakugaFX && window.SakugaFX.P;
-        if (!P) return;
-        var p = name === 'ink' ? INK : ORIGINAL;
-        P.fill = p.fill; P.shade = p.shade; P.line = p.line; P.accent = p.accent; P.sfx = p.sfx;
+        applySakugaPalette(name === 'ink' ? 'ink' : 'original');
       }
       themeButtons.forEach(function (b) {
         b.addEventListener('click', function () { setTheme(b.dataset.theme); });

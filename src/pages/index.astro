@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { Atmosphere } from '../components/Atmosphere';
 import { HeroLinks } from '../components/HeroLinks';
 import { ProjectsList } from '../components/ProjectsList';
-import { experience, profile, projects, thoughts } from '../data/site';
+import { experience, posts, profile, projects } from '../data/site';
 import '../styles/site.css';
 ---
 
@@ -60,9 +60,11 @@ import '../styles/site.css';
           </h1>
           <p class="hero__role" data-reveal>{profile.role}</p>
           <HeroLinks client:visible profile={profile} />
-          <a class="hero__motion-link" href="/sakuga/" data-reveal>
-            <span aria-hidden="true">✳</span> Motion Lab — twelve controls that react like anime
-          </a>
+          <div class="hero__actions" data-reveal>
+            <a class="hero__cta" href={`mailto:${profile.email}`} aria-label="Say hello by email" data-hero-cta>
+              <sakuga-button tabindex="-1" aria-hidden="true">Say hello</sakuga-button>
+            </a>
+          </div>
         </section>
 
         <section class="section" id="work">
@@ -91,6 +93,41 @@ import '../styles/site.css';
                   <div class="experience__detail">
                     <p class="experience__title">{role.title}</p>
                     <p class="experience__summary">{role.summary}</p>
+                    {
+                      role.highlights && role.highlights.length > 0 && (
+                        <ul class="experience__highlights">
+                          {role.highlights.map((item) => (
+                            <li class="experience__highlight">
+                              <strong class="experience__highlight-label">{item.label}:</strong>{' '}
+                              <span class="experience__highlight-body">
+                                {item.prefix}
+                                {item.links && item.links.length > 0 && (
+                                  <>
+                                    {' ('}
+                                    <span class="experience__highlight-links">
+                                      {item.links.map((link, idx) => (
+                                        <>
+                                          {idx > 0 && (
+                                            <span class="experience__link-sep" aria-hidden="true">
+                                              {' · '}
+                                            </span>
+                                          )}
+                                          <a href={link.href} target="_blank" rel="noopener noreferrer">
+                                            {link.label}
+                                          </a>
+                                        </>
+                                      ))}
+                                    </span>
+                                    {')'}
+                                  </>
+                                )}
+                                {item.suffix && ` ${item.suffix}`}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    }
                   </div>
                 </article>
               ))
@@ -102,11 +139,11 @@ import '../styles/site.css';
           <h2 class="section-label">Notes</h2>
           <div class="notes-list">
             {
-              thoughts.map((note) => (
-                <article class="note">
-                  <h3 class="note__title">{note.title}</h3>
-                  <p class="note__excerpt">{note.excerpt}</p>
-                </article>
+              posts.map((post) => (
+                <a class="note" href={`/blog/${post.slug}/`}>
+                  <h3 class="note__title">{post.title}</h3>
+                  <p class="note__excerpt">{post.excerpt}</p>
+                </a>
               ))
             }
           </div>
@@ -138,16 +175,32 @@ import '../styles/site.css';
             </svg>
           </div>
           <div class="site-footer__contact">
-            <a href={`mailto:${profile.email}`}>{profile.email}</a>
+            <div class="site-footer__email-row">
+              <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              <sakuga-button
+                variant="secondary"
+                type="button"
+                data-copy-email
+                data-email={profile.email}
+              >
+                Copy email
+              </sakuga-button>
+            </div>
             <a href={profile.github} rel="noopener noreferrer" target="_blank">github.com/ruxir-ig</a>
           </div>
         </div>
       </footer>
     </div>
   </div>
+  <sakuga-toast class="site-toast" data-copy-toast></sakuga-toast>
+  <script is:inline src="/sakuga/button/button.js"></script>
+  <script is:inline src="/sakuga/tabs/tabs.js"></script>
+  <script is:inline src="/sakuga/toast/toast.js"></script>
   <script>
     import { bootNameIntro } from '../scripts/name-intro';
+    import { bootSakugaHome } from '../scripts/sakuga-home';
 
     bootNameIntro();
+    bootSakugaHome();
   </script>
 </Base>

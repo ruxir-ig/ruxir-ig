@@ -1,12 +1,40 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Project, ProjectLinkItem } from '../data/site';
 import { getProjectLinks } from '../data/site';
 import { cn } from '../lib/utils';
+import type { SakugaTabsChangeDetail, SakugaTabsElement } from '../types/sakuga';
 import './ProjectsList.css';
 
 interface ProjectsListProps {
   projects: Project[];
+}
+
+type ProjectFilter = 'all' | 'featured' | '2026' | '2025';
+
+const FILTERS: ProjectFilter[] = ['all', 'featured', '2026', '2025'];
+const DEFAULT_FILTER: ProjectFilter = 'featured';
+const FILTER_STORAGE_KEY = 'ruxir-ig:project-filter';
+
+function isProjectFilter(value: string | undefined): value is ProjectFilter {
+  return value === 'all' || value === 'featured' || value === '2026' || value === '2025';
+}
+
+function readStoredFilter(): ProjectFilter {
+  try {
+    const stored = window.localStorage.getItem(FILTER_STORAGE_KEY) ?? undefined;
+    return isProjectFilter(stored) ? stored : DEFAULT_FILTER;
+  } catch {
+    return DEFAULT_FILTER;
+  }
+}
+
+function rememberFilter(filter: ProjectFilter) {
+  try {
+    window.localStorage.setItem(FILTER_STORAGE_KEY, filter);
+  } catch {
+    // Private mode or a full quota — the filter still works for this visit.
+  }
 }
 
 interface PopoverState {
@@ -42,14 +70,50 @@ function sortProjectLinks(links: ProjectLinkItem[]): ProjectLinkItem[] {
 }
 
 export function ProjectsList({ projects }: ProjectsListProps) {
+  const [filter, setFilter] = useState<ProjectFilter>(DEFAULT_FILTER);
   const [popover, setPopover] = useState<PopoverState | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<SakugaTabsElement | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+
+    // The element upgrades before this island hydrates, so a click can land
+    // first. Honour that; otherwise restore the last filter this browser used.
+    const live = isProjectFilter(el.value) ? el.value : undefined;
+    const initial = live && live !== DEFAULT_FILTER ? live : readStoredFilter();
+    setFilter(initial);
+    if (live !== initial) el.selected = FILTERS.indexOf(initial);
+    rememberFilter(initial);
+
+    const handleTabChange = (event: Event) => {
+      const detail = (event as CustomEvent<SakugaTabsChangeDetail>).detail;
+      const next = detail?.value ?? el.value;
+      if (isProjectFilter(next)) {
+        setFilter(next);
+        rememberFilter(next);
+        setPopover(null);
+      }
+    };
+
+    el.addEventListener('change', handleTabChange);
+    return () => el.removeEventListener('change', handleTabChange);
+  }, []);
+
+  const filteredProjects = useMemo(() => {
+    if (filter === 'featured') return projects.filter((p) => p.featured);
+    if (filter === '2026' || filter === '2025') return projects.filter((p) => p.year === filter);
+    return projects;
+  }, [projects, filter]);
 
   // Close floating popover on click outside, scroll, resize, or Escape
   useEffect(() => {
     function handleClickOutside(event: MouseEvent | TouchEvent) {
       const target = event.target as HTMLElement | null;
-      if (!target?.closest('.floating-segmented-pill')) {
+      // A row's own click handler owns toggling; closing here would erase the
+      // open state before it can see which project was active.
+      if (!target?.closest('.floating-segmented-pill') && !target?.closest('.work-item')) {
         setPopover(null);
       }
     }
@@ -90,24 +154,17 @@ export function ProjectsList({ projects }: ProjectsListProps) {
       return;
     }
 
-    // Multi-destination link: spawn floating pill directly above click position
+    // Multi-destination link: anchor the pill to the row, not the cursor, so
+    // clicking the trigger again can still close it.
     e.preventDefault();
     e.stopPropagation();
 
-    const clickX = e.clientX;
-    const clickY = e.clientY;
-
-    // Toggle if clicking the same project nearby, otherwise set new position
-    setPopover((prev) => {
-      if (prev?.projectId === project.id) {
-        return null;
-      }
-      return {
-        projectId: project.id,
-        x: clickX,
-        y: clickY,
-      };
-    });
+    const rect = e.currentTarget.getBoundingClientRect();
+    setPopover((prev) =>
+      prev?.projectId === project.id
+        ? null
+        : { projectId: project.id, x: rect.left + rect.width / 2, y: rect.top },
+    );
   }, []);
 
   const handleRowKeyDown = useCallback((project: Project, e: React.KeyboardEvent<HTMLElement>) => {
@@ -123,23 +180,33 @@ export function ProjectsList({ projects }: ProjectsListProps) {
 
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
-      setPopover((prev) => {
-        if (prev?.projectId === project.id) return null;
-        return {
-          projectId: project.id,
-          x: rect.left + rect.width * 0.25,
-          y: rect.top + rect.height * 0.5,
-        };
-      });
+      setPopover((prev) =>
+        prev?.projectId === project.id
+          ? null
+          : { projectId: project.id, x: rect.left + rect.width / 2, y: rect.top },
+      );
     }
   }, []);
 
-  const activeProject = popover ? projects.find((p) => p.id === popover.projectId) : null;
+  const activeProject = popover ? filteredProjects.find((p) => p.id === popover.projectId) : null;
   const activeLinks = activeProject ? sortProjectLinks(getProjectLinks(activeProject)) : [];
 
   return (
-    <div className="work-list" ref={listRef}>
-      {projects.map((project) => {
+    <div className="work-panel">
+      <div className="work-controls">
+        <sakuga-tabs ref={tabsRef} label="Filter projects" selected={String(FILTERS.indexOf(DEFAULT_FILTER))}>
+          <option value="all">All</option>
+          <option value="featured">Featured</option>
+          <option value="2026">2026</option>
+          <option value="2025">2025</option>
+        </sakuga-tabs>
+        <span className="work-count" aria-live="polite">
+          {filteredProjects.length} {filteredProjects.length === 1 ? 'project' : 'projects'}
+        </span>
+      </div>
+
+      <div className="work-list" id="project-list" role="tabpanel" aria-label="Projects">
+        {filteredProjects.map((project) => {
         const links = getProjectLinks(project);
         const hasMultiple = links.length > 1;
         const isActive = popover?.projectId === project.id;
@@ -163,7 +230,8 @@ export function ProjectsList({ projects }: ProjectsListProps) {
                 role="button"
                 aria-haspopup="true"
                 aria-expanded={isActive}
-                aria-label={`Open choices for ${project.title}`}
+                aria-controls={isActive ? 'project-links' : undefined}
+                aria-label={`Open choices for ${project.title}: ${project.subtitle}`}
                 data-shader={project.shader}
               >
                 <span className="work-item__title">{project.title}</span>
@@ -185,7 +253,7 @@ export function ProjectsList({ projects }: ProjectsListProps) {
         );
       })}
 
-      {/* Floating pill popup positioned directly above the cursor click position */}
+      {/* Floating popup anchored just above its project row */}
       <AnimatePresence>
         {popover && activeProject && (
           <motion.div
@@ -193,12 +261,16 @@ export function ProjectsList({ projects }: ProjectsListProps) {
             className="floating-segmented-pill"
             style={{
               left: Math.max(90, Math.min(typeof window !== 'undefined' ? window.innerWidth - 90 : 300, popover.x)),
-              top: popover.y,
+              // Sit fully above the row so the trigger stays clickable.
+              top: Math.max(8, popover.y - 48),
             }}
-            initial={{ opacity: 0, y: 0, scale: 0.88, x: '-50%' }}
-            animate={{ opacity: 1, y: -14, scale: 1, x: '-50%' }}
-            exit={{ opacity: 0, y: -4, scale: 0.92, x: '-50%' }}
-            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            id="project-links"
+            role="group"
+            aria-label={`Links for ${activeProject.title}`}
+            initial={{ opacity: 0, scale: 0.88, x: '-50%' }}
+            animate={{ opacity: 1, scale: 1, x: '-50%' }}
+            exit={{ opacity: 0, scale: 0.92, x: '-50%' }}
+            transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.23, 1, 0.32, 1] }}
             onClick={(e) => e.stopPropagation()}
             data-shader={activeProject.shader}
           >
@@ -224,6 +296,7 @@ export function ProjectsList({ projects }: ProjectsListProps) {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

@@ -25,22 +25,57 @@ export type ShaderKey =
   | 'sar'
   | 'other';
 
+export interface RoleHighlightLink {
+  label: string;
+  href: string;
+}
+
+export interface RoleHighlight {
+  label: string;
+  prefix: string;
+  links?: RoleHighlightLink[];
+  suffix?: string;
+}
+
 export interface Role {
   org: string;
   orgHref?: string;
   title: string;
   period: string;
   summary: string;
+  highlights?: RoleHighlight[];
 }
 
 export const experience: Role[] = [
   {
     org: 'In2peta',
     orgHref: 'https://in2peta.com/',
-    title: 'Gen AI Intern · Backend & ML',
-    period: 'Dec 2025 — Oct 2026',
+    title: 'Generative AI Engineering Intern',
+    period: 'Dec 2025 – Oct 2026',
     summary:
-      'Backend for a multi-provider GPU inference platform: Modal, Koyeb, and RunPod behind one runtime contract, usage-based billing with credit reservations, and Hugging Face models shipped to live endpoints without hand packaging. Since September, also building GrowthCrew, a lead-generation and outreach product spun out of the platform.',
+      "Built backend infrastructure, serverless GPU pipelines, and customer-facing AI products across In2peta's core platform and GrowthCrew.",
+    highlights: [
+      {
+        label: 'GPU Inference & Runtimes',
+        prefix:
+          'Built a unified serverless inference layer and TypeScript/Python SDKs powering multimodal video, image, audio, and OCR models.',
+      },
+      {
+        label: 'Billing & API Access',
+        prefix:
+          'Implemented credit-based billing, payment integrations, automated invoicing, and tiered API usage plans for AI coding workflows.',
+      },
+      {
+        label: 'AI Products',
+        prefix: 'Built and spun out GrowthCrew',
+        links: [
+          { label: 'Live', href: 'https://growthcrew.in2peta.com' },
+          { label: 'GitHub', href: 'https://github.com/In2Peta-hub/in2peta-growthcrew' },
+        ],
+        suffix:
+          'alongside multi-LLM comparison tools, free developer utilities, and web documentation.',
+      },
+    ],
   },
 ];
 
@@ -284,30 +319,20 @@ export const projects: Project[] = [
   },
 ];
 
-export interface Thought {
+export interface Post {
+  slug: string;
   title: string;
   date: string;
   excerpt: string;
-  href?: string;
+  body: string[];
 }
 
-export const thoughts: Thought[] = [
+export const posts: Post[] = [
   {
-    title: 'Fail-closed observability',
-    date: '2026',
-    excerpt:
-      'If your sanitizer fails, the write should fail with it. Healthcare AI traces are only useful when the safety path is as reliable as the happy path.',
-  },
-  {
-    title: 'Ranking without keyword stuffing',
-    date: '2026',
-    excerpt:
-      'Keyword stuffing still wins naive retrieval. Structured fit scoring and evidence-guided expansion change what “top candidate” actually means.',
-  },
-  {
-    title: 'Research models as services',
-    date: '2025',
-    excerpt:
-      'The interesting work is rarely the model alone. Health checks, packaging, and cutting redundant detection often matter more than another parameter tweak.',
+    slug: 'hello-world',
+    title: 'Hello world',
+    date: '2026-12-04',
+    excerpt: 'Hello world, this is Ruchir. More to come soon...',
+    body: ['Hello world, this is Ruchir. More to come soon...'],
   },
 ];

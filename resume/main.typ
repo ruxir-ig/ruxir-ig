@@ -92,7 +92,7 @@ production. Comfortable owning a feature from runtime container to API to evalua
 
 #heading-row(
   [*Gen AI Intern, Backend and ML* #h(4pt) #text(fill: soft)[|] #h(4pt) In2peta Services Pvt. Ltd.],
-  [Remote #sym.dot.c Dec 2025 – Present],
+  [Remote #sym.dot.c Dec 2025 – Oct 2026],
 )
 #block(below: 3pt, text(size: 9.2pt, fill: soft)[TypeScript, Fastify, PostgreSQL, Prisma, PgBoss, Docker])
 

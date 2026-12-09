@@ -94,25 +94,23 @@ production. Comfortable owning a feature from runtime container to API to evalua
   [*Gen AI Intern, Backend and ML* #h(4pt) #text(fill: soft)[|] #h(4pt) In2peta Services Pvt. Ltd.],
   [Remote #sym.dot.c Dec 2025 – Oct 2026],
 )
-#block(below: 3pt, text(size: 9.2pt, fill: soft)[TypeScript, Fastify, PostgreSQL, Prisma, PgBoss, Docker])
+#block(below: 3pt, text(size: 9.2pt, fill: soft)[TypeScript, Fastify, PostgreSQL, Prisma, PgBoss, Docker, Python, FastAPI, React, MotherDuck])
 
 #points(
-  [Built the GPU platform backend in *TypeScript* and *Fastify*, enabling multi-provider inference across
-   Modal, Koyeb, and RunPod with unified runtime contracts, PgBoss job orchestration on PostgreSQL,
-   provider routing, live endpoint resolution, and failover so long-running jobs keep serving when a
-   provider drops.],
-  [Automated Hugging Face model deployment (Dockerfiles, handlers, build workers, Prisma catalog)
-   so models go from registry to a live endpoint without manual packaging.],
-  [Integrated *LTX-2 and LTX-2.3 Distilled* video-generation runtimes with custom handlers, image
-   conditioning, and duration controls up to 60 seconds across Modal, Koyeb, and Docker.],
+  [Built the GPU platform backend in *TypeScript* and *Fastify* for multi-provider inference across Modal,
+   Koyeb, and RunPod: unified runtime contracts, PgBoss job orchestration on PostgreSQL, provider routing,
+   live endpoint resolution, and failover so long-running jobs keep serving when a provider drops.],
+  [Automated Hugging Face model deployment (Dockerfiles, handlers, build workers, Prisma catalog) and
+   integrated *LTX-2 / LTX-2.3 Distilled* video runtimes with image conditioning and clips up to 60 seconds.],
   [Implemented usage-based billing and credit reservations across token, character, second, and image
-   modalities, with Razorpay payments, invoicing, and idempotent Prisma/PostgreSQL workflows that block
-   overspend before inference runs.],
-  [Hardened Fastify APIs with scoped keys, plan-aware access control, webhook verification,
-   authenticated uploads, and SSRF/private-URL blocking; patched LiteLLM for Fireworks cached-token
-   pricing with regression coverage.],
-  [Owned model lifecycle from catalog registration through container build, provider deploy, live
-   invocation, and usage accounting; diagnosed production failures across API, runtime, and inference.],
+   modalities (Razorpay, idempotent Prisma workflows that block overspend); hardened Fastify APIs with scoped
+   keys, plan-aware access, webhook verification, and SSRF blocking; patched LiteLLM cached-token pricing.],
+  [Built lead discovery for GrowthCrew, In2peta’s outreach product: a background worker searches a
+   \~10.6M-row MotherDuck leads database and live CoreClaw in parallel, dedupes by email and company, and
+   degrades gracefully when either source fails.],
+  [Unified GrowthCrew’s Social Studio and lead-gen apps into one FastAPI backend and React shell (one JSON store
+   with locking and atomic writes, one error envelope), retiring a duplicate Express server; made AgentMail
+   outreach safe with valid idempotency keys and a reply relay limited to known leads.],
 )
 
 // ── Projects ──────────────────────────────────────────────────────────
@@ -128,8 +126,8 @@ production. Comfortable owning a feature from runtime container to API to evalua
    sanitized with Presidio/spaCy and deterministic Faker replacements *before* database write.],
   [Fail-closed capture so sanitizer or queue failures never silently persist unsanitized text; JSON-safe
    redaction, background writes, replay/export/purge, Alembic migrations, and a PHI eval harness under CI.],
-  [Shipped SDK wrappers and LangChain callbacks so apps get traces without changing their core call
-   path, plus a CLI for inspecting and comparing sanitized runs.],
+  [Shipped OpenAI/Anthropic wrappers, LangChain callbacks, and Codex CLI capture, plus a PHI guard that
+   sanitizes files and tool results before agents read them (Claude Code hook); packaged for PyPI.],
 )
 
 #v(3pt)
@@ -140,7 +138,7 @@ production. Comfortable owning a feature from runtime container to API to evalua
 )
 
 #points(
-  [Ranked top candidates from *100K profiles* in *~13 s* on CPU (NumPy path) via honeypot filters,
+  [Ranked top candidates from *100K profiles* in *\~13 s* on CPU (NumPy path) via honeypot filters,
    structured fit scoring, availability weighting, cached LLM reranking, and evidence-guided expansion.],
   [Beat keyword stuffing: *15* injected weak profiles entered the top-100 under keyword matching,
    *0* under Candis; pairwise LLM audit *83.7% win rate*, hand-qrel NDCG\@10 *0.93+*, prompt-injection
@@ -150,34 +148,36 @@ production. Comfortable owning a feature from runtime container to API to evalua
 #v(3pt)
 
 #heading-row(
-  [#project-link("https://github.com/ruxir-ig/MuseTalk-API", "MuseTalk API") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[GPU inference service for real-time lip synchronization]],
-  [FastAPI, Docker, CUDA],
+  [#project-link("https://github.com/ruxir-ig/hydrous", "Hydrous") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[Bi-temporal agent memory layer (Hack with Hydra)]],
+  [Python, SQLite, HydraDB, MCP],
 )
 
 #points(
-  [Turned a research video model into a production GPU FastAPI service with Docker deploy, health checks,
-   model setup, image-driven inference, and chunked downloads for large outputs.],
-  [Cut GFPGAN enhancement time by *~1.8#sym.times* (e.g. *25–28 min → ~15 min* on RTX 4060) by removing
-   redundant face detection; fixed OpenMMLab/MMPose and Docker build-isolation failures.],
+  [Built agent memory that keeps time: versioned facts with validity intervals and supersession, so as-of
+   retrieval answers what was true then; runs on SQLite or a local HydraDB OSS graph via OpenCypher.],
+  [Added an extraction quality gate, feedback-loop prevention, evidence-only answers with safe abstention, and
+   a mem0-compatible API with import; exposed via Python, TypeScript SDK, HTTP, and an MCP server.],
 )
 
 #v(3pt)
 
 #heading-row(
-  [#project-link("https://github.com/ruxir-ig/mccia-tracelink", "TraceLink") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[Manufacturing supply-chain traceability platform]],
-  [FastAPI, React, Docker],
+  [#project-link("https://github.com/orion-catchers/dealflow", "DealFlow360") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[B2B quote-to-cash platform (academic team project)]],
+  [Next.js, Prisma, PostgreSQL],
 )
 
 #points(
-  [Shipped a live factory-floor platform (Render + CI) for intake → batches → QC → dispatch → complaints,
-   with forward/reverse tracing and blast-radius / financial-exposure analysis in milliseconds.],
-  [Ingests *40k+ rows in seconds* via batch inserts and SHA-256 duplicate detection; operator UX for
-   searchable traces, notification history, and Firebase-authenticated dashboards.],
+  [Built the billing engine on Prisma: billing calendar, proration, idempotent request-key replay,
+   subscriptions, billing runs, and invoices with PDF export; set up the PostgreSQL schema, migrations, and seed.],
+  [Implemented session auth with per-user credentials and role-based access across five roles (route guards,
+   fail-closed screens), plus password reset, admin audit, rate limiting, and session purge.],
 )
 
 #v(2.5pt)
 #text(size: 9pt, fill: soft)[
-  More: #link("https://github.com/ruxir-ig/SAR-Image-Colorization")[SAR Colorization],
+  More: #link("https://github.com/ruxir-ig/MuseTalk-API")[MuseTalk API],
+  #link("https://github.com/ruxir-ig/mccia-tracelink")[TraceLink],
+  #link("https://github.com/ruxir-ig/SAR-Image-Colorization")[SAR Colorization],
   #link("https://github.com/Harsh-4210/Team-Artemis-")[AssetFlow] #sym.dot.c
   #link("https://github.com/ruxir-ig")[github.com/ruxir-ig]
 ]
@@ -188,8 +188,8 @@ production. Comfortable owning a feature from runtime container to API to evalua
 #points(
   [*Languages* #h(4pt) Python, TypeScript, SQL, C],
   [*Machine Learning* #h(4pt) PyTorch, TensorFlow, Hugging Face, Diffusers, CUDA, scikit-learn, Presidio, spaCy],
-  [*Backend* #h(4pt) FastAPI, Fastify, Node.js, REST APIs, PgBoss, asynchronous workers, SDK design],
-  [*Infrastructure* #h(4pt) Docker, PostgreSQL, Prisma, Modal, RunPod, Koyeb, GitHub Actions, Linux],
+  [*Backend* #h(4pt) FastAPI, Fastify, Node.js, Next.js, React, REST APIs, MCP servers, PgBoss, asynchronous workers, SDK design],
+  [*Infrastructure* #h(4pt) Docker, PostgreSQL, Prisma, SQLite, MotherDuck, Modal, RunPod, Koyeb, GitHub Actions, Linux],
 )
 
 // ── Education ─────────────────────────────────────────────────────────

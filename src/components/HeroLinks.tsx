@@ -3,11 +3,13 @@ import { Linkedin02Icon } from '@hugeicons/core-free-icons';
 import { Mail01Icon } from './icons/mail-01';
 import { GithubIcon } from './icons/github';
 import { File01Icon } from './icons/file-01';
+import { XIcon } from './icons/x';
 
 type Profile = {
   email: string;
   github: string;
   linkedin: string;
+  twitter: string;
   resume: string;
 };
 
@@ -19,6 +21,12 @@ export function HeroLinks({ profile }: { profile: Profile }) {
           <Mail01Icon size={18} />
         </span>
         <span className="hero__link-label">Email</span>
+      </a>
+      <a className="hero__link" href={profile.twitter} rel="noopener noreferrer" target="_blank">
+        <span className="hero__link-bubble" aria-hidden="true">
+          <XIcon size={18} />
+        </span>
+        <span className="hero__link-label">Twitter</span>
       </a>
       <a className="hero__link" href={profile.github} rel="noopener noreferrer" target="_blank">
         <span className="hero__link-bubble" aria-hidden="true">

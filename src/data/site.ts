@@ -8,6 +8,7 @@ export const profile = {
   email: 'ruchirkalokhe@gmail.com',
   github: 'https://github.com/ruxir-ig',
   linkedin: 'https://linkedin.com/in/ruchirkalokhe',
+  twitter: 'https://x.com/ruchirkalokhe',
   location: 'Pune, India',
   resume: '/resume/ruchir-kalokhe.pdf',
 };

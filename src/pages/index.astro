@@ -163,9 +163,16 @@ import '../styles/site.css';
           <div class="site-footer__art-veil"></div>
         </div>
         <div class="page site-footer__inner">
-          <div class="site-footer__sign" aria-hidden="true">
-            <svg viewBox="0 0 650 200" width="180" height="52">
+          <a
+            class="site-footer__sign"
+            href="https://signature.cnrad.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Create your own signature"
+          >
+            <svg viewBox="0 0 650 200" width="180" height="52" aria-hidden="true">
               <path
+                pathLength="1"
                 d="M 238 40 L 418 40 L 223 160 L 373 100 L 478 40 L 238 40 L 493 100 L 73 100 L 553 100 L 538 40 L 493 100 L 373 100 L 178 40"
                 stroke="currentColor"
                 stroke-width="3"
@@ -173,7 +180,7 @@ import '../styles/site.css';
                 stroke-linecap="round"
                 stroke-linejoin="round"></path>
             </svg>
-          </div>
+          </a>
           <div class="site-footer__contact">
             <div class="site-footer__email-row">
               <a href={`mailto:${profile.email}`}>{profile.email}</a>
@@ -202,5 +209,20 @@ import '../styles/site.css';
 
     bootNameIntro();
     bootSakugaHome();
+
+    const signature = document.querySelector('.site-footer__sign path');
+    if (signature && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const drawing = signature.animate(
+        { strokeDasharray: ['1', '1'], strokeDashoffset: ['1', '0'] },
+        { duration: 1100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+      drawing.pause();
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        drawing.play();
+      }, { threshold: 0.5 });
+      observer.observe(signature);
+    }
   </script>
 </Base>

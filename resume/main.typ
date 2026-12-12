@@ -74,7 +74,6 @@
   #text(size: 9.8pt, fill: soft)[
     Pune, India #sym.dot.c
     +91 85306 62440 #sym.dot.c
-    #link("mailto:ruchirkalokhe@gmail.com")[ruchirkalokhe\@gmail.com] #sym.dot.c
     #link("https://ruchir.dev")[ruchir.dev] #sym.dot.c
     #link("https://github.com/ruxir-ig")[github.com/ruxir-ig] #sym.dot.c
     #link("https://linkedin.com/in/ruchirkalokhe")[linkedin.com/in/ruchirkalokhe]

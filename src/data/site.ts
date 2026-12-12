@@ -5,7 +5,6 @@ export const profile = {
   role: 'making stuff 🧑‍🍳',
   tagline:
     'Building backend systems, ML infrastructure, and developer tooling while moving deeper into research.',
-  email: 'ruchirkalokhe@gmail.com',
   github: 'https://github.com/ruxir-ig',
   linkedin: 'https://linkedin.com/in/ruchirkalokhe',
   twitter: 'https://x.com/ruchirkalokhe',

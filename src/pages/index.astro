@@ -61,9 +61,7 @@ import '../styles/site.css';
           <p class="hero__role" data-reveal>{profile.role}</p>
           <HeroLinks client:visible profile={profile} />
           <div class="hero__actions" data-reveal>
-            <a class="hero__cta" href={`mailto:${profile.email}`} aria-label="Say hello by email" data-hero-cta>
-              <sakuga-button tabindex="-1" aria-hidden="true">Say hello</sakuga-button>
-            </a>
+            <sakuga-button class="hero__cta" type="button" data-hero-cta aria-live="polite">Say hello</sakuga-button>
           </div>
         </section>
 
@@ -183,15 +181,14 @@ import '../styles/site.css';
           </a>
           <div class="site-footer__contact">
             <div class="site-footer__email-row">
-              <a href={`mailto:${profile.email}`}>{profile.email}</a>
-              <sakuga-button
-                variant="secondary"
-                type="button"
-                data-copy-email
-                data-email={profile.email}
-              >
-                Copy email
-              </sakuga-button>
+              <div class="email-reveal" data-reveal-email role="status">
+                <span aria-hidden="true">qzxmkpavt@nwfsdj.io</span>
+                <span data-email-status>Verifying…</span>
+              </div>
+              <div data-email-details hidden>
+                <a data-email-link></a>
+                <sakuga-button variant="secondary" type="button" data-copy-email>Copy email</sakuga-button>
+              </div>
             </div>
             <a href={profile.github} rel="noopener noreferrer" target="_blank">github.com/ruxir-ig</a>
           </div>
@@ -199,6 +196,7 @@ import '../styles/site.css';
       </footer>
     </div>
   </div>
+  <div data-challenge data-key={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY}></div>
   <sakuga-toast class="site-toast" data-copy-toast></sakuga-toast>
   <script is:inline src="/sakuga/button/button.js"></script>
   <script is:inline src="/sakuga/tabs/tabs.js"></script>

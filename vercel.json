@@ -1,6 +1,11 @@
 {
   "buildCommand": "pnpm run build",
   "outputDirectory": "dist",
+  "functions": { "api/contact.js": { "includeFiles": "resume/verified.pdf" } },
+  "rewrites": [
+    { "source": "/resume", "destination": "/api/contact?resume=1" },
+    { "source": "/resume/ruchir-kalokhe.pdf", "destination": "/api/contact?resume=1" }
+  ],
   "framework": "astro",
   "installCommand": "pnpm install"
 }

@@ -8,7 +8,6 @@ type Profile = {
   github: string;
   linkedin: string;
   twitter: string;
-  resume: string;
 };
 
 export function HeroLinks({ profile }: { profile: Profile }) {
@@ -32,7 +31,7 @@ export function HeroLinks({ profile }: { profile: Profile }) {
         </span>
         <span className="hero__link-label">LinkedIn</span>
       </a>
-      <a className="hero__link" href={profile.resume} rel="noopener noreferrer" target="_blank">
+      <a className="hero__link" data-resume target="_blank" rel="noopener noreferrer" aria-busy="true" role="link" tabIndex={0}>
         <span className="hero__link-bubble" aria-hidden="true">
           <File01Icon size={18} />
         </span>

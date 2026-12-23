@@ -62,7 +62,7 @@ import '../styles/site.css';
             {profile.role}<br />
             {profile.interests}
           </p>
-          <HeroLinks client:visible profile={profile} />
+          <HeroLinks profile={profile} />
           <div class="hero__actions" data-reveal>
             <sakuga-button class="hero__cta" type="button" data-hero-cta aria-live="polite">Say hello</sakuga-button>
           </div>

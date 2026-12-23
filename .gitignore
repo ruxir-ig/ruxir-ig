@@ -53,3 +53,6 @@ assets/brand/
 resume/main_marola.pdf
 resume/main_research.pdf
 .vercel
+
+# Private build output
+resume/*.pdf

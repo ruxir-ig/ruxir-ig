@@ -1,3 +1,9 @@
+#let role = sys.inputs.at("role", default: "general")
+#let email = sys.inputs.at("email", default: "")
+#let ml = role == "ml-ai"
+#let swe = role == "software"
+#let fde = role == "forward-deployed"
+#assert(role in ("general", "ml-ai", "software", "forward-deployed"))
 // Ruchir Kalokhe resume
 // Build: typst compile main.typ main.pdf
 
@@ -14,7 +20,7 @@
 #set page(paper: "us-letter", margin: (x: 0.55in, y: 0.42in))
 #set text(
   font: "Libertinus Serif",
-  size: 10pt,
+  size: 10.6pt,
   fill: ink,
   lang: "en",
   top-edge: 0.7em,
@@ -29,12 +35,12 @@
 )
 
 #let section(title) = {
-  v(5pt)
+  v(8pt)
   block(
     below: 4.5pt,
     stack(
       spacing: 2.5pt,
-      text(size: 8.8pt, weight: "bold", tracking: 0.09em, upper(title)),
+      text(size: 10pt, weight: "bold", tracking: 0.02em, upper(title)),
       line(length: 100%, stroke: 0.5pt + rule-color),
     ),
   )
@@ -44,12 +50,12 @@
 #let points(..items) = {
   let bodies = items.pos()
   stack(
-    spacing: 6pt,
+    spacing: 5pt,
     ..bodies.map(body => grid(
       columns: (9pt, 1fr),
       column-gutter: 0pt,
       text(fill: soft)[•],
-      par(leading: 0.15em, body),
+      par(leading: 0.25em, body),
     )),
   )
 }
@@ -73,6 +79,7 @@
 
   #text(size: 9.8pt, fill: soft)[
     Pune, India #sym.dot.c
+    #if email != "" [#link("mailto:" + email, email) #sym.dot.c]
     +91 85306 62440 #sym.dot.c
     #link("https://ruchir.dev")[ruchir.dev] #sym.dot.c
     #link("https://github.com/ruxir-ig")[github.com/ruxir-ig] #sym.dot.c
@@ -82,126 +89,79 @@
 
 #v(3pt)
 
-Engineer working across backend systems and ML infrastructure: multi-provider GPU inference, model
-serving, retrieval and ranking, and the billing, security, and reliability layers that keep them in
-production. Comfortable owning a feature from runtime container to API to evaluation harness.
-
-// ── Experience ────────────────────────────────────────────────────────
-#section("Experience")
-
-#heading-row(
-  [*Gen AI Intern, Backend and ML* #h(4pt) #text(fill: soft)[|] #h(4pt) In2peta Services Pvt. Ltd.],
-  [Remote #sym.dot.c Dec 2025 – Oct 2026],
-)
-#block(below: 3pt, text(size: 9.2pt, fill: soft)[TypeScript, Fastify, PostgreSQL, Prisma, PgBoss, Docker, Python, FastAPI, React, MotherDuck])
-
-#points(
-  [Built the GPU platform backend in *TypeScript* and *Fastify* for multi-provider inference across Modal,
-   Koyeb, and RunPod: unified runtime contracts, PgBoss job orchestration on PostgreSQL, provider routing,
-   live endpoint resolution, and failover so long-running jobs keep serving when a provider drops.],
-  [Automated Hugging Face model deployment (Dockerfiles, handlers, build workers, Prisma catalog) and
-   integrated *LTX-2 / LTX-2.3 Distilled* video runtimes with image conditioning and clips up to 60 seconds.],
-  [Implemented usage-based billing and credit reservations across token, character, second, and image
-   modalities (Razorpay, idempotent Prisma workflows that block overspend); hardened Fastify APIs with scoped
-   keys, plan-aware access, webhook verification, and SSRF blocking; patched LiteLLM cached-token pricing.],
-  [Built lead discovery for GrowthCrew, In2peta’s outreach product: a background worker searches a
-   \~10.6M-row MotherDuck leads database and live CoreClaw in parallel, dedupes by email and company, and
-   degrades gracefully when either source fails.],
-  [Unified GrowthCrew’s Social Studio and lead-gen apps into one FastAPI backend and React shell (one JSON store
-   with locking and atomic writes, one error envelope), retiring a duplicate Express server; made AgentMail
-   outreach safe with valid idempotency keys and a reply relay limited to known leads.],
-)
-
-// ── Projects ──────────────────────────────────────────────────────────
-#section("Projects")
-
-#heading-row(
-  [#project-link("https://github.com/ruxir-ig/auscult", "Auscult") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[Privacy-preserving observability for healthcare AI agents]],
-  [Python, Presidio, spaCy],
-)
-
-#points(
-  [Made agent runs auditable without retaining raw PHI: prompts, tool calls, outputs, and errors are
-   sanitized with Presidio/spaCy and deterministic Faker replacements *before* database write.],
-  [Fail-closed capture so sanitizer or queue failures never silently persist unsanitized text; JSON-safe
-   redaction, background writes, replay/export/purge, Alembic migrations, and a PHI eval harness under CI.],
-  [Shipped OpenAI/Anthropic wrappers, LangChain callbacks, and Codex CLI capture, plus a PHI guard that
-   sanitizes files and tool results before agents read them (Claude Code hook); packaged for PyPI.],
-)
-
-#v(3pt)
-
-#heading-row(
-  [#project-link("https://github.com/ruxir-ig/candis", "Candis") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[LLM candidate discovery and ranking over 100K profiles]],
-  [Python, NumPy, embeddings, evals],
-)
-
-#points(
-  [Ranked top candidates from *100K profiles* in *\~13 s* on CPU (NumPy path) via honeypot filters,
-   structured fit scoring, availability weighting, cached LLM reranking, and evidence-guided expansion.],
-  [Beat keyword stuffing: *15* injected weak profiles entered the top-100 under keyword matching,
-   *0* under Candis; pairwise LLM audit *83.7% win rate*, hand-qrel NDCG\@10 *0.93+*, prompt-injection
-   audit with *0* effect on final ranking.],
-)
-
-#v(3pt)
-
-#heading-row(
-  [#project-link("https://github.com/ruxir-ig/hydrous", "Hydrous") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[Bi-temporal agent memory layer (Hack with Hydra)]],
-  [Python, SQLite, HydraDB, MCP],
-)
-
-#points(
-  [Built agent memory that keeps time: versioned facts with validity intervals and supersession, so as-of
-   retrieval answers what was true then; runs on SQLite or a local HydraDB OSS graph via OpenCypher.],
-  [Added an extraction quality gate, feedback-loop prevention, evidence-only answers with safe abstention, and
-   a mem0-compatible API with import; exposed via Python, TypeScript SDK, HTTP, and an MCP server.],
-)
-
-#v(3pt)
-
-#heading-row(
-  [#project-link("https://github.com/orion-catchers/dealflow", "DealFlow360") #h(4pt) #text(fill: soft)[|] #h(4pt) #text(fill: soft)[B2B quote-to-cash platform (academic team project)]],
-  [Next.js, Prisma, PostgreSQL],
-)
-
-#points(
-  [Built the billing engine on Prisma: billing calendar, proration, idempotent request-key replay,
-   subscriptions, billing runs, and invoices with PDF export; set up the PostgreSQL schema, migrations, and seed.],
-  [Implemented session auth with per-user credentials and role-based access across five roles (route guards,
-   fail-closed screens), plus password reset, admin audit, rate limiting, and session purge.],
-)
-
-#v(2.5pt)
-#text(size: 9pt, fill: soft)[
-  More: #link("https://github.com/ruxir-ig/MuseTalk-API")[MuseTalk API],
-  #link("https://github.com/ruxir-ig/mccia-tracelink")[TraceLink],
-  #link("https://github.com/ruxir-ig/SAR-Image-Colorization")[SAR Colorization],
-  #link("https://github.com/Harsh-4210/Team-Artemis-")[AssetFlow] #sym.dot.c
-  #link("https://github.com/ruxir-ig")[github.com/ruxir-ig]
+#if ml [
+  *Machine Learning & AI Engineering Intern* #sym.dot.c Built GPU inference services for three cloud providers and evaluated retrieval systems for candidate ranking and multilingual company matching.
+] else if swe [
+  *Software Engineering & Full-Stack Intern* #sym.dot.c Built React applications, background workers and PostgreSQL APIs for GPU provisioning, usage billing and lead discovery.
+] else if fde [
+  *Forward-Deployed Engineering Intern* #sym.dot.c Connected model runtimes, payment systems and sales tools to existing workflows. Built recovery paths for provider outages, retries and incomplete data.
+] else [
+  Backend and ML engineer graduating in June 2027. Built GPU inference and billing systems at In2peta. Recent work includes evaluating search rankings and debugging Linux notification races in Rust.
 ]
 
-// ── Skills ────────────────────────────────────────────────────────────
-#section("Technical Skills")
+#section("Experience")
+#heading-row([*Gen AI Intern, Backend and ML*  |  In2peta Services Pvt. Ltd.], [Remote · Dec 2025 – Oct 2026])
 
-#points(
-  [*Languages* #h(4pt) Python, TypeScript, SQL, C],
-  [*Machine Learning* #h(4pt) PyTorch, TensorFlow, Hugging Face, Diffusers, CUDA, scikit-learn, Presidio, spaCy],
-  [*Backend* #h(4pt) FastAPI, Fastify, Node.js, Next.js, React, REST APIs, MCP servers, PgBoss, asynchronous workers, SDK design],
-  [*Infrastructure* #h(4pt) Docker, PostgreSQL, Prisma, SQLite, MotherDuck, Modal, RunPod, Koyeb, GitHub Actions, Linux],
+#let gpu = [Built a *TypeScript and Fastify* backend that routed GPU jobs across *Modal, Koyeb and RunPod*. Used PgBoss and PostgreSQL to track jobs, resolve live endpoints and fail over when a provider went offline.]
+#let models = [Automated Hugging Face deployments by generating Dockerfiles and inference handlers and queuing image builds. Integrated LTX-2 and LTX-2.3 Distilled for image-conditioned video generation up to *60 seconds*.]
+#let billing = [Implemented usage billing for tokens, characters, images and video seconds. Reserved credits before inference and made Razorpay payment processing idempotent to prevent duplicate charges on retries.]
+#let leads = [Built a search worker for GrowthCrew that queried *10.6 million leads* in MotherDuck alongside live CoreClaw results. Deduplicated matches by email and company and returned partial results if either source failed.]
+#let apps = [Combined GrowthCrew’s social publishing and lead discovery tools in one *React* app and *FastAPI* service. Retired a duplicate Express server and protected concurrent updates with file locks and atomic writes.]
+#let mail = [Integrated AgentMail into the outreach workflow. Assigned each send an idempotency key and restricted the reply relay to known leads so retries would not resend messages.]
+#let api = [Scoped API keys by permission, enforced plan limits and verified webhook signatures. Corrected cached-token pricing in LiteLLM so invoices reflected the lower rate for reused input.]
+#let work = if ml { (gpu, models, api, leads, billing) } else if fde { (leads, apps, mail, gpu, models, billing) } else if swe { (apps, billing, gpu, leads, api) } else { (gpu, models, billing, leads, apps) }
+#points(..work)
+
+#section("Projects")
+#let project(name, description, tools, ..items) = block[
+  #heading-row([*#name*  |  #description], tools)
+  #points(..items)
+]
+#let featured = project(project-link("https://github.com/ruxir-ig/auscult", "Auscult"), [Privacy controls for healthcare AI agents], [Python, Presidio, spaCy],
+  [Built a tracing library that removes patient identifiers from prompts, tool calls and responses before storage. Consistent replacements let reviewers follow the same patient across a trace.],
+  [Blocked writes when redaction failed and added automated tests for sensitive data detection in CI.],
 )
+#let room = project(project-link("https://github.com/ruxir-ig/roomfold", "Roomfold"), [Meeting room reservations], [TypeScript, MongoDB, Playwright],
+  [Checked MongoDB’s unique slot index against a race test in which *12 simultaneous requests* for the same room produced exactly *one reservation*.],
+  [Reviewed how users could move a draft to the next available time after a conflict and that a stale browser tab could not overwrite a newer edit. Checked the corresponding API and Playwright tests.],
+)
+#let rank = project(project-link("https://github.com/ruxir-ig/candis", "Candis"), [Candidate retrieval and ranking], [Python, NumPy, embeddings],
+  [Ranked *100,000 profiles in about 13 seconds* on CPU using NumPy. Combined structured fit scores and availability with cached LLM reranking and measured *NDCG\@10 above 0.93* on hand-labeled relevance judgments.],
+  [Tested keyword stuffing by injecting weak profiles. A keyword baseline placed *15* of them in the top 100. Candis placed *none* there.],
+)
+#let match = project([Company matching], [Multilingual entity resolution], [Python, scikit-learn, RapidFuzz],
+  [Combined the top 50 character n-gram TF-IDF matches per query with exact matches by country. Candidate generation retained *99.95% of known matching pairs* before scoring.],
+  [Normalized legal suffixes and transliterated Bengali and Devanagari names. Cached name, address and phonetic similarity features in Parquet to compare decision rules without recomputing each pair.],
+)
+#let deal = project(project-link("https://github.com/orion-catchers/dealflow", "DealFlow360"), [B2B quote-to-cash platform · team project], [Next.js, Prisma, PostgreSQL],
+  [Built subscription billing from prorated charges through PDF invoices. Used request keys to replay prior results when a billing request was retried.],
+  [Implemented session authentication and access controls for *five roles* across API routes and screens. Added password reset, session revocation and an audit trail for administrative actions.],
+)
+#let projects = if ml { (rank, match, featured) } else if swe { (room, deal, featured) } else if fde { (featured, deal) } else { (rank, featured, room) }
+#for item in projects { item }
 
-// ── Education ─────────────────────────────────────────────────────────
+#section("Contributions")
+#let bridge = [#project-link("https://github.com/SunkenInTime/codex-computer-use-firefox-zen/pull/16", "Codex bridge for Firefox and Zen") (merged) — Added Linux x64 support, extended the npm installer to verify and register the native bridge, and added CI tests for clean installs.]
+#let rgb = [#project-link("https://github.com/gouwsxander/ascii-view/pull/5", "ascii-view") (merged) — Replaced the eight-color ANSI palette with 24-bit RGB output in C to preserve image gradients across terminal themes.]
+#let diqa = [#project-link("https://github.com/aryamaddel/DIQA/pull/2", "DIQA") (merged) — Implemented linear regression and stratified splitting without scikit-learn. Switched scaler storage to JSON while keeping older models usable at inference time.]
+#let linux = [#project-link("https://github.com/ardia-browser/ardia/pull/6686", "Ardia") (open PR) — Proposed a Rust fix for a stalled D-Bus request that could block new Linux notifications at the 64-alert limit. Added a regression test with a private D-Bus service.]
+#let nim = [#project-link("https://github.com/ruxir-ig/nitch", "nitch") (fork maintainer) — Added CachyOS detection, package counts and logo support in Nim.]
+#let contributions = if ml { (diqa, bridge) } else if swe { (bridge, linux, rgb, nim) } else if fde { (bridge, linux, rgb) } else { (bridge, rgb, linux, nim) }
+#points(..contributions)
+
+#section("Technical skills")
+#let systems = [*Backend and web*  TypeScript, React, Next.js, Node.js, Fastify, FastAPI, REST APIs, PostgreSQL, Prisma, MongoDB]
+#let learning = [*Machine learning*  Python, PyTorch, Hugging Face, Diffusers, NumPy, scikit-learn, CUDA, spaCy]
+#let infra = [*Infrastructure and tools*  Docker, Linux, GitHub Actions, Modal, RunPod, Koyeb, PgBoss, SQLite, SQL, Rust, C]
+#points(if ml { learning } else { systems }, if ml { systems } else { learning }, infra)
+
 #section("Education")
+#heading-row([*B.E. in Artificial Intelligence and Data Science*], [Expected Jun 2027])
+PES Modern College of Engineering, Savitribai Phule Pune University · Pune, India
 
-#heading-row(
-  [*B.E., Artificial Intelligence and Data Science* #h(4pt) #text(fill: soft)[|] #h(4pt) Savitribai Phule Pune University · PES MCOE],
-  [Pune, India #sym.dot.c Aug 2023 – Jun 2027],
-)
-
-#points(
-  [*Open source & research* #h(4pt) Contributed 24-bit truecolor to _ascii-view_ (C); *maintainer* of
-   _nitch_; GAN SAR-to-RGB colorization in PyTorch (top 25 internal SIH); BB84 QKD simulator.],
-  [*Community* #h(4pt) Member of Google Developer Group on Campus (AIML) - organised IMACE 2026
-   hackathon and events, and served on the judging jury.],
-)
+#v(2pt)
+#if ml [
+  *Research project*  Trained a PyTorch GAN to colorize synthetic aperture radar images. Selected among the top 25 teams in the internal Smart India Hackathon round.
+] else [
+  *GDG on Campus, AI/ML*  Co-organized the IMACE 2026 hackathon and served on the judging panel.
+]

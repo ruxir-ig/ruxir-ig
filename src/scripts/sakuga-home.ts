@@ -1,3 +1,4 @@
+import { verifyVisitor } from './verify';
 import { applySakugaPalette } from './sakuga-theme';
 
 /** Wire the Sakuga controls used on the homepage. Runs after the plain
@@ -18,72 +19,41 @@ export function bootSakugaHome(): void {
   if (!copyBtn || !toast) return;
 
   const status = reveal.querySelector<HTMLElement>('[data-email-status]')!;
+  const resume = document.querySelector<HTMLAnchorElement>('[data-resume]')!;
   let compose = false;
   let failed = false;
-  let timer: number;
-  let widget: string | undefined;
-  let attempt = 0;
-
-  function stopVerification() {
-    attempt++;
-    clearTimeout(timer);
-    if (widget !== undefined) window.turnstile?.remove(widget);
-    widget = undefined;
-  }
-
-  function startVerification() {
-    stopVerification();
-    const current = attempt;
+  const startVerification = verifyVisitor(challenge, () => {
     failed = false;
     status.textContent = 'Verifying…';
-    const fail = () => {
-      if (attempt !== current) return;
-      stopVerification();
-      failed = true;
-      status.textContent = 'Email unavailable';
-      hello.textContent = 'Say hello';
-      if (compose) toast!.show('Verification failed. Retry.');
-      compose = false;
-      timer = window.setTimeout(startVerification, 30000);
-    };
-    if (!challenge.dataset.key) return fail();
-    timer = window.setTimeout(fail, 30000);
-    if (!window.turnstile) {
-      const script = document.createElement('script');
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.onload = () => { if (current === attempt) startVerification(); };
-      script.onerror = fail;
-      document.head.append(script);
-      return;
-    }
-    widget = window.turnstile.render(challenge, {
-      sitekey: challenge.dataset.key, action: 'contact',
-      'error-callback': fail,
-      callback: async (token: string) => {
-        try {
-          const response = await fetch('/api/contact', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token }),
-            signal: AbortSignal.timeout(15000),
-          });
-          if (!response.ok) return fail();
-          const data = await response.json();
-          if (current !== attempt) return;
-          if (typeof data.email !== 'string' || !data.email) return fail();
-          stopVerification();
-          email = data.email;
-          link.href = 'mailto:' + email;
-          link.textContent = email;
-          reveal.hidden = true;
-          details.hidden = false;
-          hello.textContent = 'Say hello';
-          if (compose) link.click();
-          compose = false;
-        } catch { fail(); }
-      },
-    });
-  }
+    resume.setAttribute('aria-busy', 'true');
+  }, address => {
+    email = address;
+    link.href = 'mailto:' + email;
+    link.textContent = email;
+    reveal.hidden = true;
+    details.hidden = false;
+    hello.textContent = 'Say hello';
+    resume.href = '/resume';
+    resume.removeAttribute('aria-busy');
+    if (compose) link.click();
+    compose = false;
+  }, () => {
+    failed = true;
+    status.textContent = 'Email unavailable';
+    hello.textContent = 'Say hello';
+    resume.removeAttribute('aria-busy');
+    if (compose) toast!.show('Check failed. Retry');
+    compose = false;
+  });
+
+  resume.addEventListener('keydown', event => {
+    if (!resume.hasAttribute('href') && event.key === 'Enter') resume.click();
+  });
+  resume.addEventListener('click', () => {
+    if (email) return;
+    window.open('/resume', '_blank', 'noopener,noreferrer');
+    if (failed) startVerification();
+  });
 
   hello.addEventListener('click', () => {
     if (email) return link.click();
@@ -91,7 +61,6 @@ export function bootSakugaHome(): void {
     hello.textContent = 'Still verifying…';
     if (failed) startVerification();
   });
-  startVerification();
 
   const notify = (ok: boolean) => {
     // The toast has a fixed 236px width and ellipsises long messages, so the
@@ -134,13 +103,4 @@ function copyFallback(text: string): boolean {
   area.remove();
   previous?.focus();
   return copied;
-}
-
-declare global {
-  interface Window {
-    turnstile?: {
-      render(container: HTMLElement, options: Record<string, unknown>): string;
-      remove(id: string): void;
-    };
-  }
 }

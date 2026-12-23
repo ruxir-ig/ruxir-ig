@@ -35,4 +35,4 @@ Still unsure if the architecture is elegant or just inevitable.
 
 ---
 
-> My [Resume](resume/main.pdf).
+> My [Resume](https://www.ruchir.dev/).

@@ -1,5 +1,4 @@
 #!/bin/bash
-typst compile ../resume/main.typ
-git add ../resume/main.typ ../resume/main.pdf
-git commit -m "Updated Resume"
-git push
+set -eu
+cd "$(dirname "$0")/.."
+node scripts/build-resume.mjs

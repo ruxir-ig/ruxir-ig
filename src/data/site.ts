@@ -8,7 +8,6 @@ export const profile = {
   linkedin: 'https://linkedin.com/in/ruchirkalokhe',
   twitter: 'https://x.com/ruchirkalokhe',
   location: 'Pune, India',
-  resume: '/resume/ruchir-kalokhe.pdf',
 };
 
 export type ShaderKey =

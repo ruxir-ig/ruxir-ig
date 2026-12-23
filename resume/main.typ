@@ -118,24 +118,24 @@
   #points(..items)
 ]
 #let featured = project(project-link("https://github.com/ruxir-ig/auscult", "Auscult"), [Privacy controls for healthcare AI agents], [Python, Presidio, spaCy],
-  [Built a tracing library that removes patient identifiers from prompts, tool calls and responses before storage. Consistent replacements let reviewers follow the same patient across a trace.],
-  [Blocked writes when redaction failed and added automated tests for sensitive data detection in CI.],
+  [Auscult lets developers replay healthcare AI agent runs to see which prompts, model responses and tool calls led to an error.],
+  [It replaces patient identifiers consistently across a run so reviewers can follow the same case. If redaction fails, Auscult blocks the write to keep sensitive text out of storage.],
 )
-#let room = project(project-link("https://github.com/ruxir-ig/roomfold", "Roomfold"), [Meeting room reservations], [TypeScript, MongoDB, Playwright],
-  [Checked MongoDB’s unique slot index against a race test in which *12 simultaneous requests* for the same room produced exactly *one reservation*.],
-  [Reviewed how users could move a draft to the next available time after a conflict and that a stale browser tab could not overwrite a newer edit. Checked the corresponding API and Playwright tests.],
+#let room = project(project-link("https://github.com/ruxir-ig/roomfold", "Roomfold"), [Meeting room booking · personal project], [TypeScript, MongoDB, Playwright],
+  [Roomfold lets teams find and reserve meeting rooms on an interactive floor plan. Users can filter by capacity and equipment, then see which rooms are free for the entire meeting.],
+  [If two people book overlapping times, one gets the room and the other can move their draft to the next opening. In a test with *12 simultaneous requests*, MongoDB accepted exactly *one reservation*.],
 )
 #let rank = project(project-link("https://github.com/ruxir-ig/candis", "Candis"), [Candidate retrieval and ranking], [Python, NumPy, embeddings],
-  [Ranked *100,000 profiles in about 13 seconds* on CPU using NumPy. Combined structured fit scores and availability with cached LLM reranking and measured *NDCG\@10 above 0.93* on hand-labeled relevance judgments.],
-  [Tested keyword stuffing by injecting weak profiles. A keyword baseline placed *15* of them in the top 100. Candis placed *none* there.],
+  [Candis ranks applicants for a job using evidence from their profiles, availability and an LLM reranker. It scores *100,000 profiles in about 13 seconds* on CPU using NumPy.],
+  [On hand-labeled results, Candis scored *above 0.93 NDCG\@10*. In a keyword-stuffing test, the keyword baseline put 15 weak profiles in the top 100. Candis put none there.],
 )
 #let match = project([Company matching], [Multilingual entity resolution], [Python, scikit-learn, RapidFuzz],
-  [Combined the top 50 character n-gram TF-IDF matches per query with exact matches by country. Candidate generation retained *99.95% of known matching pairs* before scoring.],
-  [Normalized legal suffixes and transliterated Bengali and Devanagari names. Cached name, address and phonetic similarity features in Parquet to compare decision rules without recomputing each pair.],
+  [The system matches company records across languages, spelling variants and legal names. It transliterates Bengali and Devanagari names and compares addresses to distinguish similarly named businesses.],
+  [It combines exact matches with the 50 closest matches by character n-gram similarity in each country. This shortlist retained *99.95% of known matching pairs* before final scoring.],
 )
 #let deal = project(project-link("https://github.com/orion-catchers/dealflow", "DealFlow360"), [B2B quote-to-cash platform · team project], [Next.js, Prisma, PostgreSQL],
-  [Built subscription billing from prorated charges through PDF invoices. Used request keys to replay prior results when a billing request was retried.],
-  [Implemented session authentication and access controls for *five roles* across API routes and screens. Added password reset, session revocation and an audit trail for administrative actions.],
+  [DealFlow360 manages B2B quotes, orders and subscription invoices. It authenticates users through sessions, enforces permissions across *five roles* and keeps an audit trail of admin actions.],
+  [The billing engine prorates charges when subscriptions change and returns the original result if a billing request is retried, preventing duplicate PDF invoices.],
 )
 #let projects = if ml { (rank, match, featured) } else if swe { (room, deal, featured) } else if fde { (featured, deal) } else { (rank, featured, room) }
 #for item in projects { item }

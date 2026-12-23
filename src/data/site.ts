@@ -3,8 +3,7 @@ export const profile = {
   first: 'Ruchir',
   last: 'Kalokhe',
   role: 'making stuff 🧑‍🍳',
-  tagline:
-    'Building backend systems, ML infrastructure, and developer tooling while moving deeper into research.',
+  interests: 'interested in ML, AI eng, and OSS',
   github: 'https://github.com/ruxir-ig',
   linkedin: 'https://linkedin.com/in/ruchirkalokhe',
   twitter: 'https://x.com/ruchirkalokhe',

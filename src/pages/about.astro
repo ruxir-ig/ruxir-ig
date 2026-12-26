@@ -12,10 +12,30 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
 <Pune page="about">
   <article class="about">
     <aside>
-      <figure>
-        <img src={portrait.src} alt="Illustration of Ruchir by the water" width="460" height="460"/>
-        <figcaption>Looking for internships!</figcaption>
-      </figure>
+      <button type="button" class="portrait">
+        <span class="sr">Flip photo.</span>
+        <span class="front">
+          <img src={portrait.src} alt="Illustration of Ruchir by the water" width="460" height="460" draggable="false"/>
+          <span class="caption">Looking for internships!</span>
+        </span>
+        <span class="back" aria-hidden="true">
+          <span class="flag" aria-hidden="true">
+            {Array.from({length: 8}, (_, i) => <span style={`--column:${i}`}/>)}
+          </span>
+          <span class="prediction">Oscar Piastri<br/> will be WDC<br/> in <span class="year">2027!<svg viewBox="0 0 108 15" aria-hidden="true">
+            <path pathLength="1" d="M3 10 Q46 2 104 5 Q68 6 42 12"/>
+          </svg></span></span>
+          <svg class="watermark" viewBox="0 0 174 34" aria-hidden="true">
+            <title>OP81</title>
+            <g transform="translate(10 0) skewX(-16)" fill="currentColor" fill-rule="evenodd">
+              <path d="M13 0H35Q45 0 45 10V21Q45 34 32 34H10Q0 34 0 24V13Q0 0 13 0ZM16 9Q12 9 12 13V22Q12 25 16 25H29Q33 25 33 21V12Q33 9 29 9Z"/>
+              <path d="M49 0H83Q93 0 93 10V13Q93 24 82 24H61V34H49ZM61 9V16H77Q81 16 81 12.5Q81 9 77 9Z"/>
+              <path d="M107 0H130Q140 0 140 9Q140 14 134 16Q140 18 140 24Q140 34 129 34H106Q96 34 96 25Q96 19 102 17Q96 15 96 10Q96 0 107 0ZM111 8Q108 8 108 11Q108 14 111 14H125Q128 14 128 11Q128 8 125 8ZM111 20Q108 20 108 23Q108 26 111 26H125Q128 26 128 23Q128 20 125 20Z"/>
+              <path d="M142 10L152 0H164V34H151V10Z"/>
+            </g>
+          </svg>
+        </span>
+      </button>
       <Social/>
     </aside>
     <div class="note">
@@ -81,12 +101,51 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
   </article>
   <PhotoViewer/>
 </Pune>
+<script>
+  const portrait = document.querySelector<HTMLButtonElement>('.portrait')!;
+  const front = portrait.querySelector<HTMLElement>('.front')!;
+  const back = portrait.querySelector<HTMLElement>('.back')!;
+  portrait.addEventListener('click', () => {
+    const showBack = back.ariaHidden === 'true';
+    front.ariaHidden = String(showBack);
+    back.ariaHidden = String(!showBack);
+  });
+</script>
 <style>
   .about {width:min(100%,64rem); margin:clamp(3rem,7vw,7rem) auto 4rem; display:grid; grid-template-columns:28% 1fr; column-gap:9%;}
-  figure {container-type:inline-size; background:#fffbef; padding:clamp(.5rem,1.1vw,.9rem); padding-bottom:0; rotate:-5deg; box-shadow:0 2px 2px #37291845,0 12px 24px #59361926}
-  figcaption {padding:.5em 0 .6em; text-align:center; text-wrap:balance; font:600 clamp(1.1rem,9cqi,1.5rem)/1.1 Caveat,cursive; color:#315b45}
+  .portrait {display:block; position:relative; width:100%; rotate:-5deg; container-type:inline-size; user-select:none; letter-spacing:inherit;}
+  .portrait:focus-visible {outline-offset:6px;}
+  .front,.back {
+    background:#fffbef; box-shadow:0 2px 2px #37291845,0 12px 24px #59361926;
+    backface-visibility:hidden; transform:perspective(900px) rotateY(0);
+    transition:transform .5s var(--ease-in-out);
+  }
+  .front {display:block; container-type:inline-size; padding:clamp(.5rem,1.1vw,.9rem); padding-bottom:0;}
+  .front[aria-hidden="true"] {transform:perspective(900px) rotateY(180deg);}
+  .front img {display:block; width:100%; height:auto;}
+  .caption {display:block; padding:.5em 0 .6em; text-wrap:balance; font:600 clamp(1.1rem,9cqi,1.5rem)/1.1 Caveat,cursive; color:#315b45}
+  .back {position:absolute; inset:0; display:grid; place-items:center; background-image:url('/visuals/paper-grain.svg'); background-blend-mode:soft-light;}
+  .back[aria-hidden="true"] {transform:perspective(900px) rotateY(-180deg);}
+  .flag {position:absolute; top:7%; left:7%; display:flex; width:24cqi; height:9cqi;}
+  .flag span {flex:1; background:linear-gradient(#30291f 33.33%, transparent 33.33% 66.67%, #30291f 66.67%);}
+  .flag span:nth-child(even) {background:linear-gradient(transparent 33.33%, #30291f 33.33% 66.67%, transparent 66.67%);}
+  .prediction {font:700 15cqi/1 Caveat,cursive; color:#233e55; rotate:2deg;}
+  .year {position:relative; display:inline-block;}
+  .year svg {position:absolute; top:91%; left:-4%; width:108%; fill:none; stroke:#f48120; stroke-width:4; stroke-linecap:round; stroke-linejoin:round;}
+  .watermark {position:absolute; right:6%; bottom:6%; width:51%; color:#ef720044;}
+  @media(prefers-reduced-motion:no-preference) {
+    .back[aria-hidden="false"] .year path {stroke-dasharray:1; animation:underline .55s .45s ease-out backwards;}
+    @keyframes underline {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+    /* Offset each column by an eighth of a wave so the checks ripple together. */
+    .back[aria-hidden="false"] .flag span {animation:wave 1.2s calc(.27s + var(--column) * .15s) ease-in-out 3;}
+    @keyframes wave {
+      0%,100% {transform:translateY(0) skewY(-15deg)}
+      25% {transform:translateY(11%) skewY(0deg)}
+      50% {transform:translateY(0) skewY(15deg)}
+      75% {transform:translateY(-11%) skewY(0deg)}
+    }
+  }
   aside :global(.social) {justify-content:center; margin-top:1.9rem;}
-  figure img {display:block;width:100%;height:auto}
   .note {font-size:clamp(1.06rem,1.45vw,1.24rem);line-height:1.6}
   .note h1 {font-size:clamp(2.3rem,5.2vw,4rem)}
   .note p {margin-top:1.2em;text-wrap:pretty}
@@ -141,7 +200,7 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
   }
   @media(width<44rem){
     .about {display:block;margin-block:2rem}
-    figure {width:9.7rem;margin:0 auto}
+    .portrait {width:9.7rem;margin:0 auto}
     aside {margin-bottom:2.2rem}
     h1 {text-align:center}
     .about h2 {font-size:1.9rem}

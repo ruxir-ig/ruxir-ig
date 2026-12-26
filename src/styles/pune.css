@@ -1,0 +1,68 @@
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.25, 1);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  background-color: #eee6d3;
+}
+body { position: relative; margin: 0; min-block-size: 100dvh; }
+h1, h2, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a, button { touch-action: manipulation; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+.pune,.album-book {
+  --ink:#30291f; --rust:#903820;
+  background:#eee6d3; color:var(--ink);
+  font:500 clamp(1rem,1.12vw,1.2rem)/1.5 'Mona Sans',sans-serif; letter-spacing:-.02em;
+}
+.pune { min-height:100dvh; padding:clamp(1.25rem,3.2vw,4rem) 5vw max(2rem,env(safe-area-inset-bottom)); position:relative; isolation:isolate; overflow-x:clip; display:flex; flex-direction:column; }
+/* Pages made of postcards fit one screen on anything bigger than a phone held sideways. */
+@media(width>=56rem) and (height>=32rem) and (min-aspect-ratio:1/1) {
+  .pune:has(.spread) { height:100dvh; padding-block:clamp(1rem,4svh,3.5rem) clamp(1rem,3svh,2rem); overflow:clip; }
+}
+.pune::before,.album-book::before { content:''; position:absolute; inset:0; pointer-events:none; background:url('/visuals/paper-grain.svg'); opacity:.24; mix-blend-mode:multiply; }
+.pune h1,.album-book h2,.pune h2 { font:620 3rem/1.03 Fraunces,serif; letter-spacing:-.036em; }
+.pune a,.album-book a { text-decoration:none; }
+.pune a:hover,.pune button:hover,.album-book a:hover { color:var(--rust); }
+.mast,.pune nav { display:flex; align-items:center; gap:clamp(.75rem,2vw,2rem); }
+.mast { justify-content:space-between; width:min(100%,86rem); margin-inline:auto; position:relative; }
+.mast :is(.return,.blog) { font:620 1.4em Fraunces,serif; letter-spacing:-.04em; }
+.mast .return { margin-right:auto; }
+.home .mast { justify-content:flex-end; min-height:3rem; }
+.album:not([hidden]) { position:absolute; left:0; top:0; display:flex; align-items:center; gap:.06em; font-size:clamp(3.5rem,6.2vw,7.4rem); z-index:3; }
+.pune:not(.home) .album { left:auto; right:.22em; font-size:clamp(2.9rem,4.6vw,5rem); }
+.album [data-cover]:not([hidden]) { width:.85em; display:grid; place-items:center; transition:transform .25s var(--ease-out); }
+.album [data-cover]:first-child { rotate:-12deg; translate:0 10%; }
+.album [data-cover]:last-child { rotate:8deg; }
+.album:hover [data-cover]:first-child { transform:translateX(-7%) rotate(-6deg); }
+.album:hover [data-cover]:last-child { transform:translateX(6%) rotate(6deg); }
+@media(width<48rem) {
+  .home .mast {min-height:3.5rem}
+}
+.pune .picture { background:var(--art); }
+@media(width<48rem){
+ .mast { gap:.5rem; }
+ .mast :is(.return,.blog) { font-size:1.13rem; }
+ .album-book { padding:1.4rem .9rem; font-size:.9rem; }
+}
+.mast a { padding-block:.6rem; text-underline-offset:.3em; }
+.mast a:hover {text-decoration:underline; text-decoration-thickness:1px;}
+@media(width < 25rem) {
+  .mast {font-size:.9rem}
+  .album:not([hidden]) {font-size:2.9rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pune:not(.home) > :nth-child(2) {animation:arrive .32s var(--ease-out)}
+  @keyframes arrive {from{translate:0 6px;opacity:0}}
+}
+.pagination a,.links a,.refs a {display:inline-block; padding-block:.65rem; margin-block:-.65rem;}
+.pagination {display:flex; gap:1rem; justify-content:space-between; border-top:1px solid #6653384d; padding-top:1.3rem; margin-top:2.5rem; font-size:.93em; font-weight:600;}

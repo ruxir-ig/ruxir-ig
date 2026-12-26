@@ -1,0 +1,17 @@
+---
+import Pune from '../../layouts/Pune.astro';
+import Postcards from '../../components/landing/Postcards.astro';
+import { projects } from '../../data/postcards';
+---
+<Pune page="projects">
+  <div class="projects">
+    <h1>Projects</h1>
+    <Postcards cards={projects} label="Project postcards"/>
+    <nav class="pagination" aria-label="More pages"><a href="/">← All postcards</a><a href="/work/">Work →</a></nav>
+  </div>
+</Pune>
+<style>
+  .projects {flex:1; min-height:0; display:flex; flex-direction:column; width:100%; margin:clamp(.5rem,3vh,2.5rem) auto 0;}
+  .projects h1 {text-align:center; font-size:clamp(3rem,9vh,6.5rem);}
+  .pagination {width:min(100%,60rem); margin:0 auto;}
+</style>

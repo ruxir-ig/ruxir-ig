@@ -1,0 +1,107 @@
+---
+import { mail } from '../../data/postcards';
+---
+<dialog class="album-book" aria-labelledby="book-title">
+  <form method="dialog"><button aria-label="Close stamp album">×</button></form>
+  <h2 id="book-title">Album of stamps</h2>
+  <div class="mounts">
+    {mail.map((card,i) => (
+      <button type="button" data-stamp={i} aria-haspopup="dialog" disabled aria-label={`Locked stamp. Flip the ${card.title} postcard to unlock it.`} title={`Flip the ${card.title} postcard to unlock`}>
+        <span data-print><span class="stamp-print locked"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></span></span>
+        <small></small>
+      </button>
+    ))}
+  </div>
+</dialog>
+
+<dialog class="viewer" aria-describedby="gestures">
+  <span class="sr" id="gestures">Drag or use arrow keys to tilt. Tap the stamp, pinch, scroll or use plus and minus to zoom. Drag to pan while zoomed. Press Escape or tap outside to put it back.</span>
+  <div class="stage">
+    <div class="specimen">
+      <div class="turn">
+        <div class="obverse"></div>
+        <div class="story stamp-print" aria-hidden="true"><div><strong></strong><p></p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="tools">
+    <button type="button" data-turn aria-pressed="false">↻ Flip</button>
+    <button type="button" data-close aria-label="Close stamp">×</button>
+  </div>
+</dialog>
+<script>
+  import '../../scripts/landing/stamps';
+</script>
+<style is:global>
+  html:has(.viewer[open],.album-book[open]) { overflow:hidden; }
+  .stamp-print {
+    display:block; position:relative; width:min(1.25em, var(--ratio) * 1em);
+    aspect-ratio:var(--ratio); background:#fffbed;
+    --perforation: transparent .014em, #000 .016em;
+    mask:
+      radial-gradient(circle at top, var(--perforation)) 0 0 / .055em 100% round no-repeat,
+      radial-gradient(circle at bottom, var(--perforation)) 0 0 / .055em 100% round no-repeat,
+      radial-gradient(circle at left, var(--perforation)) 0 0 / 100% .055em no-repeat round,
+      radial-gradient(circle at right, var(--perforation)) 0 0 / 100% .055em no-repeat round;
+    mask-composite:intersect;
+  }
+  .stamp-print img {
+    width:100%; height:100%; display:block; user-select:none; pointer-events:none;
+    clip-path:inset(5.7% 6.8%);
+  }
+  .stamp-print :is([data-id="141352"],[data-id="141353"],[data-id="141354"],[data-id="141355"],[data-id="141783"],[data-id="141787"],[data-id="141788"]) {clip-path:inset(3.6% 2.8%);scale:.95}
+  [data-print],[data-cover] {filter:drop-shadow(0 1px 2px #26120455)}
+</style>
+<style>
+  dialog { margin:auto; border:0; }
+  dialog::backdrop { background:#211c17c7; }
+  form { position:absolute; top:.7rem; right:.7rem; z-index:1; }
+  form button { width:2.8rem; height:2.8rem; font:400 1.8rem/1 system-ui; border-radius:50%; }
+  form button:hover { background:#8b847338; }
+  .album-book {width:min(42rem,94vw);padding:2.2rem 1.5rem; text-align:center; box-shadow:0 12px 64px #1209006b;}
+  .album-book h2 {font:620 clamp(1.6rem,5vw,2.5rem)/1.1 Fraunces,serif;letter-spacing:-.03em; text-wrap:balance; margin:0 2.4rem 1.4rem}
+  .mounts {display:grid;grid-template-columns:repeat(3,1fr); background:#fff9e7; box-shadow:0 3px 4px #583a1c35;}
+  .mounts button {padding:1.2rem .25rem;cursor:zoom-in;display:grid; grid-template-rows:auto 1fr; align-content:start; gap:.2rem;}
+  .mounts [data-print] { display:grid;place-items:center;font-size:min(8.5rem,20vw,18svh);height:1.12em;transition:transform .2s var(--ease-out); }
+  .mounts button:disabled {cursor:default}
+  .mounts button:disabled [data-print] {filter:none}
+  .locked {background:#e3d8c0; display:grid; place-items:center;}
+  .locked svg {width:.24em; fill:none; stroke:#8c7b64; stroke-width:1.8; stroke-linecap:round;}
+  .mounts button:not(:disabled):hover [data-print] {transform:translateY(-4px) rotate(-4deg)}
+  .mounts small {font-size:.9rem; line-height:1.35; text-wrap:balance; padding-inline:.4rem; color:#695a4b;}
+  .viewer {
+    width:100%; height:100%; max-height:none; max-width:none; padding:0;
+    overflow:hidden; background:transparent; outline:none;
+  }
+  .viewer::backdrop {
+    background:#20170f88;
+  }
+  .stage {
+    width:100%; height:100%; display:grid; place-items:center; position:relative;
+    cursor:zoom-out; user-select:none; touch-action:none; container-type:size;
+  }
+  .specimen {
+    position:absolute; cursor:grab; transform-origin:center;
+    will-change:transform; box-shadow:6px 23px 34px #170b0459;
+  }
+  .tools {position:absolute;right:4vw;top:max(1rem,4dvh);display:flex;gap:.45rem}
+  .tools button {background:#fff9eb;color:#362917;height:42px;border-radius:2rem;padding:0 1rem;font:600 1rem 'Mona Sans',sans-serif}
+  .tools [data-close] {width:42px;padding:0;font:1.65rem system-ui}
+  .tools button:hover {color:#903820;background:white}
+  .turn {transform-style:preserve-3d;transition:transform .46s var(--ease-in-out)}
+  .turn.reversed {transform:rotateY(180deg)}
+  .obverse,.story {backface-visibility:hidden}
+  .story.stamp-print {position:absolute;inset:0;width:100%;height:100%;transform:rotateY(180deg);
+    font-size:min(86cqw / var(--ratio),66cqh);container-type:size;display:grid;place-items:center;color:#233e55}
+  .story > div {width:84%;font:550 min(7.4cqw,10cqh,2.35rem)/1.1 Caveat,cursive}
+  .story strong {color:#903820;display:block;margin-bottom:.38em}
+  .specimen:active {cursor:grabbing}
+  .obverse :global(.stamp-print) {
+    width:min(86cqw, 66cqh * var(--ratio), 48rem);
+    font-size:min(86cqw / var(--ratio), 66cqh, 48rem / var(--ratio));
+  }
+  @media(width<42rem){
+    .album-book {padding:2rem .65rem 1rem}
+    .mounts small {font-size:.8rem}
+  }
+</style>

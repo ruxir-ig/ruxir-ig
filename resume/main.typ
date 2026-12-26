@@ -80,7 +80,6 @@
   #text(size: 9.8pt, fill: soft)[
     Pune, India #sym.dot.c
     #if email != "" [#link("mailto:" + email, email) #sym.dot.c]
-    +91 85306 62440 #sym.dot.c
     #link("https://ruchir.dev")[ruchir.dev] #sym.dot.c
     #link("https://github.com/ruxir-ig")[github.com/ruxir-ig] #sym.dot.c
     #link("https://linkedin.com/in/ruchirkalokhe")[linkedin.com/in/ruchirkalokhe]
@@ -102,7 +101,7 @@
 #section("Experience")
 #heading-row([*Gen AI Intern, Backend and ML*  |  In2peta Services Pvt. Ltd.], [Remote · Dec 2025 – Oct 2026])
 
-#let gpu = [Built a *TypeScript and Fastify* backend that routed GPU jobs across *Modal, Koyeb and RunPod*. Used PgBoss and PostgreSQL to track jobs, resolve live endpoints and fail over when a provider went offline.]
+#let gpu = [Built a *TypeScript and Fastify* backend that routed GPU jobs across providers including *Modal, Koyeb and RunPod*. Used PgBoss and PostgreSQL to track jobs, check endpoint health and recover from stale deployment URLs.]
 #let models = [Automated Hugging Face deployments by generating Dockerfiles and inference handlers and queuing image builds. Integrated LTX-2 and LTX-2.3 Distilled for image-conditioned video generation up to *60 seconds*.]
 #let billing = [Implemented usage billing for tokens, characters, images and video seconds. Reserved credits before inference and made Razorpay payment processing idempotent to prevent duplicate charges on retries.]
 #let leads = [Built a search worker for GrowthCrew that queried *10.6 million leads* in MotherDuck alongside live CoreClaw results. Deduplicated matches by email and company and returned partial results if either source failed.]

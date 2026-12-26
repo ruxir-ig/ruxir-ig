@@ -10,19 +10,6 @@ export const profile = {
   location: 'Pune, India',
 };
 
-export type ShaderKey =
-  | 'idle'
-  | 'hydrous'
-  | 'assetflow'
-  | 'auscult'
-  | 'candis'
-  | 'dealflow'
-  | 'firefox'
-  | 'musetalk'
-  | 'tracelink'
-  | 'sar'
-  | 'other';
-
 export interface RoleHighlightLink {
   label: string;
   href: string;
@@ -50,29 +37,14 @@ export const experience: Role[] = [
     orgHref: 'https://in2peta.com/',
     title: 'Generative AI Engineering Intern',
     period: 'Dec 2025 – Oct 2026',
-    summary:
-      "Built backend infrastructure, serverless GPU pipelines, and customer-facing AI products across In2peta's core platform and GrowthCrew.",
+    summary: 'At In2peta, I built tools for running AI models and tracking what each request cost. I also built GrowthCrew’s lead finder and filtered out unrelated emails from its reply inbox.',
     highlights: [
-      {
-        label: 'GPU Inference & Runtimes',
-        prefix:
-          'Built a unified serverless inference layer and TypeScript/Python SDKs powering multimodal video, image, audio, and OCR models.',
-      },
-      {
-        label: 'Billing & API Access',
-        prefix:
-          'Implemented credit-based billing, payment integrations, automated invoicing, and tiered API usage plans for AI coding workflows.',
-      },
-      {
-        label: 'AI Products',
-        prefix: 'Built and spun out GrowthCrew',
-        links: [
-          { label: 'Live', href: 'https://growthcrew.in2peta.com' },
-          { label: 'GitHub', href: 'https://github.com/In2Peta-hub/in2peta-growthcrew' },
-        ],
-        suffix:
-          'alongside multi-LLM comparison tools, free developer utilities, and web documentation.',
-      },
+      { label: 'GPU jobs', prefix: 'I built one API to submit and track GPU jobs across providers like Modal, Koyeb and RunPod, with support for adding or removing providers.' },
+      { label: 'Billing', prefix: 'I corrected how we priced cached tokens and counted tokens in streamed responses. I also fixed a dashboard that stopped adding up usage after 100 records.' },
+      { label: 'Lead search', prefix: 'I combined live search with a database of 10.6 million US business records and removed duplicate contacts. If either source went down, people could still use results from the other.', links: [
+        { label: 'Live', href: 'https://growthcrew.in2peta.com' },
+        { label: 'GitHub', href: 'https://github.com/In2Peta-hub/in2peta-growthcrew' },
+      ] },
     ],
   },
 ];
@@ -99,55 +71,16 @@ export interface Project {
   highlights: string[];
   year: string;
   featured?: boolean;
-  shader: ShaderKey;
-}
-
-export function getProjectLinks(project: Project): ProjectLinkItem[] {
-  if (project.links && project.links.length > 0) {
-    return project.links;
-  }
-  const result: ProjectLinkItem[] = [];
-  const seenUrls = new Set<string>();
-
-  if (project.href) {
-    result.push({
-      label: 'GitHub',
-      url: project.href,
-      type: 'github',
-      hint: 'Source code',
-    });
-    seenUrls.add(project.href.trim().toLowerCase());
-  }
-  if (project.liveHref && !seenUrls.has(project.liveHref.trim().toLowerCase())) {
-    result.push({
-      label: 'Live App',
-      url: project.liveHref,
-      type: 'live',
-      hint: 'Live deployment',
-    });
-    seenUrls.add(project.liveHref.trim().toLowerCase());
-  }
-  if (project.pypiHref && !seenUrls.has(project.pypiHref.trim().toLowerCase())) {
-    result.push({
-      label: 'PyPI',
-      url: project.pypiHref,
-      type: 'pypi',
-      hint: 'pip install',
-    });
-    seenUrls.add(project.pypiHref.trim().toLowerCase());
-  }
-  return result;
 }
 
 export const projects: Project[] = [
   {
     id: 'hydrous',
     title: 'Hydrous',
-    subtitle: 'Agent memory that keeps time: what was true then, not just now',
+    subtitle: 'Lets AI agents look up what was true on a given date',
     href: 'https://github.com/ruxir-ig/hydrous',
     tags: ['Python', 'TypeScript', 'MCP'],
-    description:
-      'Bi-temporal, versioned memory for agents. Superseded facts close their validity interval instead of being overwritten, so retrieval can answer point-in-time questions. Built for Hack with Hydra.',
+    description: 'When a fact changes, Hydrous keeps the old version and records when it stopped applying. An agent can answer “Who owned this account last month?” even after a handover.',
     highlights: [
       'As-of retrieval, quality-gated extraction, and feedback-loop prevention',
       'Local SQLite, HydraDB OSS graph, or HydraDB cloud behind one interface',
@@ -155,16 +88,14 @@ export const projects: Project[] = [
     ],
     year: '2026',
     featured: true,
-    shader: 'hydrous',
   },
   {
     id: 'assetflow',
     title: 'AssetFlow',
-    subtitle: 'Enterprise asset and resource management for the Odoo Hackathon',
+    subtitle: 'Keeps two teams from booking the same equipment',
     href: 'https://github.com/ruxir-ig/AssetFlow',
     tags: ['React', 'Express', 'PostgreSQL'],
-    description:
-      'Tracks physical assets, shared-resource bookings, maintenance approvals, and audit cycles through role-based workflows.',
+    description: 'Teams can reserve equipment, request repairs and track who has each item. The server checks for overlapping bookings before confirming a reservation.',
     highlights: [
       'Blocks double-allocation and overlapping bookings in the service layer',
       'Approval-driven maintenance, transfers, and audit consequences',
@@ -172,17 +103,15 @@ export const projects: Project[] = [
     ],
     year: '2026',
     featured: true,
-    shader: 'assetflow',
   },
   {
     id: 'auscult',
     title: 'Auscult',
-    subtitle: 'Privacy-preserving observability for healthcare AI agents',
+    subtitle: 'Lets developers replay AI errors without saving patient names',
     href: 'https://github.com/ruxir-ig/auscult',
     pypiHref: 'https://pypi.org/project/auscult/',
     tags: ['Python', 'Presidio', 'spaCy'],
-    description:
-      'Agent runs stay auditable without retaining raw PHI. Prompts, tool calls, outputs, and errors are sanitized before database write, and a guard masks PHI in files and tool results before the agent ever reads them.',
+    description: 'Auscult replaces patient identifiers with consistent labels across prompts, replies and tool calls. If it can’t remove sensitive details, it skips the write.',
     highlights: [
       'Fail-closed capture so sanitizer failures never persist unsanitized text',
       'OpenAI, Anthropic, LangChain/LangGraph, and Codex CLI capture without changing the call path',
@@ -190,16 +119,14 @@ export const projects: Project[] = [
     ],
     year: '2026',
     featured: true,
-    shader: 'auscult',
   },
   {
     id: 'candis',
     title: 'Candis',
-    subtitle: 'LLM candidate discovery and ranking over 100K profiles',
+    subtitle: 'Ranks 100,000 candidate profiles in about 13 seconds on a CPU',
     href: 'https://github.com/ruxir-ig/candis',
     tags: ['Python', 'NumPy', 'Embeddings'],
-    description:
-      'Ranks top candidates from 100K profiles in ~13s on CPU via honeypot filters, structured fit scoring, and evidence-guided expansion.',
+    description: 'I tested whether stuffing a profile with keywords could fool the ranking. Keyword matching put 15 weak profiles in the top 100. Candis put none there.',
     highlights: [
       '15 injected weak profiles entered top-100 under keyword matching; 0 under Candis',
       'Pairwise LLM audit at 83.7% win rate; hand-qrel NDCG@10 0.93+',
@@ -207,17 +134,15 @@ export const projects: Project[] = [
     ],
     year: '2026',
     featured: true,
-    shader: 'candis',
   },
   {
     id: 'tracelink',
     title: 'TraceLink',
-    subtitle: 'Manufacturing supply-chain traceability',
+    subtitle: 'Traces a faulty batch back to its suppliers and forward to customers',
     href: 'https://github.com/ruxir-ig/mccia-tracelink',
     liveHref: 'https://mccia-tracelink.onrender.com/',
     tags: ['FastAPI', 'React', 'Docker'],
-    description:
-      'Factory-floor platform for intake → batches → QC → dispatch → complaints, with forward/reverse tracing and blast-radius analysis.',
+    description: 'A factory team can start with a complaint, find the batch involved and see which other shipments used the same material. TraceLink imports over 40,000 rows in seconds.',
     highlights: [
       'Ingests 40k+ rows in seconds with SHA-256 duplicate detection',
       'Blast-radius and financial-exposure analysis in milliseconds',
@@ -225,28 +150,25 @@ export const projects: Project[] = [
     ],
     year: '2026',
     featured: true,
-    shader: 'tracelink',
   },
   {
     id: 'dealflow',
     title: 'DealFlow360',
-    subtitle: 'B2B quote-to-cash on one PostgreSQL database — team build',
+    subtitle: 'Helps sales teams take a quote from approval to payment',
     href: 'https://github.com/orion-catchers/dealflow',
     tags: ['Next.js', 'Prisma', 'PostgreSQL'],
-    description:
-      'Catalog → quote → approval → customer portal → fulfillment → billing, where policy decides which approvals a quote needs and customers accept exactly one current revision.',
+    description: 'Our team built a shared workspace for quotes, orders and invoices. I fixed how the quoting tool picks prices for product variants and restricted actions by role.',
     highlights: [
       'Auth hardening: atomic reset-token claims, login rate limits, session purge, admin audit',
       'Role-based capability scoping across navigation, routes, setup, and catalog',
       'Fixed price-rule and variant-pricing resolution in the quotation engine',
     ],
     year: '2026',
-    shader: 'dealflow',
   },
   {
     id: 'codex-firefox',
     title: 'Codex for Firefox',
-    subtitle: 'Contributed for Linux support in Codex for Firefox and Zen',
+    subtitle: 'Added Linux support for Firefox and Zen',
     href: 'https://github.com/SunkenInTime/codex-computer-use-firefox-zen/pull/16',
     links: [
       {
@@ -263,57 +185,49 @@ export const projects: Project[] = [
       },
     ],
     tags: ['TypeScript', 'Linux', 'Open source'],
-    description:
-      'Added Linux x64 native-bridge packaging and host discovery to an open-source port of OpenAI’s Codex browser extension, with install rollback and a best-effort Zen manifest.',
+    description: 'I added Linux x64 support to the installer and made it restore the previous setup if installation fails.',
     highlights: [
       'Linux x64 native-messaging bridge packaging and host discovery',
       'Install rollback that restores prior state on failure',
     ],
     year: '2026',
-    shader: 'firefox',
   },
   {
     id: 'musetalk',
     title: 'MuseTalk API',
-    subtitle: 'GPU inference for real-time lip synchronization',
+    subtitle: 'Syncs lip movements in video to an audio track',
     href: 'https://github.com/ruxir-ig/MuseTalk-API',
     tags: ['FastAPI', 'CUDA', 'Docker'],
-    description:
-      'Turned a research video model into a production GPU FastAPI service with health checks, chunked downloads, and deployable containers.',
+    description: 'I packaged MuseTalk as a GPU service and sped up the face enhancement step by about 1.8× on an RTX 4060.',
     highlights: [
       'Cut GFPGAN enhancement time by ~1.8× on RTX 4060',
       'Fixed OpenMMLab/MMPose and Docker build-isolation failures',
       'Image-driven inference with production health endpoints',
     ],
     year: '2025',
-    shader: 'musetalk',
   },
   {
     id: 'sar',
     title: 'SAR Colorization',
-    subtitle: 'GAN-based SAR-to-RGB reconstruction',
+    subtitle: 'Estimates terrain colors from grayscale radar images',
     href: 'https://github.com/ruxir-ig/SAR-Image-Colorization',
     tags: ['PyTorch', 'GANs'],
-    description:
-      'Turns grayscale radar imagery into RGB terrain reconstructions. Top 25 internal SIH for the research track.',
+    description: 'I trained a model in PyTorch to generate a color view of terrain from radar data. The project placed in the top 25 in our internal Smart India Hackathon selection.',
     highlights: [
       'PyTorch GAN pipeline over remote-sensing input',
       'Focused on terrain reconstruction fidelity',
     ],
     year: '2025',
-    shader: 'sar',
   },
   {
     id: 'nitch',
     title: 'nitch',
-    subtitle: 'Fast system-fetch for Linux — maintainer',
+    subtitle: 'Shows Linux system details in the terminal',
     href: 'https://github.com/ruxir-ig/nitch',
     tags: ['Nim', 'Linux'],
-    description:
-      'Incredibly fast system-fetch tooling in Nim. I maintain it for Linux-first workflows, focused on speed and clarity.',
+    description: 'I maintain a fork that recognizes CachyOS and displays its logo and package count.',
     highlights: ['Maintainer; focused on speed and clarity'],
     year: '2025',
-    shader: 'other',
   },
 ];
 
@@ -333,4 +247,13 @@ export const posts: Post[] = [
     excerpt: 'Hello world, this is Ruchir. More to come soon...',
     body: ['Hello world, this is Ruchir. More to come soon...'],
   },
+];
+
+/** name, summary, GitHub path, status */
+export const contributions = [
+  ['Ardia', 'Proposed a fix for a stalled request that could block all new Linux notifications once 64 alerts were pending.', 'ardia-browser/ardia/pull/6686', 'PR #6686'],
+  ['Codex for Firefox and Zen', 'Added Linux x64 support and tested the installer on a clean system.', 'SunkenInTime/codex-computer-use-firefox-zen/pull/16', 'Merged · #16'],
+  ['ascii-view', 'Switched terminal images from eight colors to 24-bit RGB so gradients survive changes to the terminal theme.', 'gouwsxander/ascii-view/pull/5', 'Merged · #5'],
+  ['DIQA', 'Implemented linear regression and stratified data splitting without scikit-learn. Older models still work with the new storage format.', 'aryamaddel/DIQA/pull/2', 'Merged · #2'],
+  ['nitch', 'Added CachyOS detection, its logo and a count of installed packages.', 'ruxir-ig/nitch', 'Fork maintainer'],
 ];

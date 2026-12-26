@@ -1,0 +1,64 @@
+---
+import Pune from '../layouts/Pune.astro';
+import { art } from '../data/postcards';
+import { contributions, experience } from '../data/site';
+---
+<Pune page="work">
+  <div class="archive" style={art('switchboard')}>
+    <header class="heading">
+      <div class="print"><div class="picture"></div></div>
+      <h1>Work</h1>
+    </header>
+    {experience.map(role=>(
+      <article class="letter">
+        <p class="date">{role.period} · Remote</p>
+        <h2><a href={role.orgHref}>{role.org} ↗</a></h2>
+        <strong>{role.title}</strong>
+        <p class="lead">{role.summary}</p>
+        {role.highlights?.map(h=><section><h3>{h.label}</h3><div>{h.prefix}
+          {h.links && <div class="refs">{h.links.map(link=><a href={link.href}>{link.label} ↗</a>)}</div>}
+        </div></section>)}
+      </article>
+    ))}
+    <section class="open-source" id="open-source">
+      <h2>Open source</h2>
+      <ol class="log">{contributions.map(([name,summary,path,status])=>
+        <li><a href={`https://github.com/${path}`}>
+          <h3>{name}</h3><p>{summary}</p><span class="status">{status} ↗</span>
+        </a></li>)}</ol>
+    </section>
+    <nav class="pagination" aria-label="More pages"><a href="/">← All postcards</a><a href="/about/">About me →</a></nav>
+  </div>
+</Pune>
+<style>
+  .archive { width:min(100%,60rem); margin:clamp(2.5rem,7vw,7rem) auto 4rem; }
+  .heading { display:flex; align-items:center; gap:4%; margin:0 0 clamp(2.5rem,5vw,5rem); }
+  .print { flex:none; width:21%; rotate:-6deg; background:#fffbef; padding:.7%; box-shadow:0 2px 3px #40270555, 0 10px 16px #40270514; }
+  .picture {aspect-ratio:1.55}
+  .heading h1 {font-size:clamp(2rem,7.7vw,5.7rem)}
+  h2 {font-size:clamp(1.65rem,3vw,2.4rem);margin-bottom:.45rem}
+  .date {font:500 .86rem/1.6 'Sometype Mono',monospace;color:#675744}
+  .date {margin-bottom:.5rem}
+  .letter { max-width:48rem; margin:auto; padding:clamp(1.3rem,5vw,4rem); background:#fff9e9 url('/visuals/paper-grain.svg'); background-blend-mode:soft-light; box-shadow:0 2px 3px #57331833, 0 12px 30px #57331812; }
+  .letter h2 {font-size:clamp(2.2rem,4vw,3.5rem)}
+  .letter .lead {margin:1.6rem 0}
+  section,.log a {border-top:1px solid #6653384d;display:grid;gap:1rem 4%;padding-block:1.7rem;grid-template-columns:30% 1fr;}
+  section {padding:1.2rem 0}
+  h3,.status {font:600 1.85rem/1.05 Caveat,cursive; color:var(--rust);margin:0}
+  .refs a {text-decoration:underline;text-underline-offset:.23em;text-decoration-thickness:1px}
+  .refs {display:flex;gap:1rem;margin-top:.85rem;font-size:.93em;font-weight:600}
+  .open-source {display:block; border:0; padding:0; margin-top:clamp(4rem,8vw,7rem); scroll-margin-top:2rem;}
+  .open-source > h2 {font-size:clamp(2.1rem,4.6vw,3.6rem); margin-bottom:1.6rem;}
+  .log h3 {font:620 clamp(1.5rem,2.4vw,1.95rem)/1.1 Fraunces,serif; letter-spacing:-.036em; color:inherit;}
+  .log a {grid-template-columns:1fr auto;gap:.35rem 1.25rem}
+  .log p {max-width:65ch}
+  .status {grid-area:1/2/3/3;align-self:center;rotate:-4deg;font-size:1.55rem}
+  .log a:hover .status {rotate:0deg}
+  @media(width<42rem) {
+    .heading {gap:3%}
+    .heading h1 {font-size:8.1vw}
+    section,.log a {grid-template-columns:1fr;gap:.65rem}
+    .status {grid-area:auto;rotate:0deg}
+    .archive {margin-bottom:2rem}
+  }
+</style>

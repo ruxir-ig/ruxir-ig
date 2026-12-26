@@ -1,0 +1,77 @@
+---
+import Postage from './Postage.astro';
+import { art, mail, type Postcard } from '../../data/postcards';
+interface Props { cards: Postcard[]; label: string }
+const { cards, label } = Astro.props;
+---
+<section class="spread" aria-label={label}>
+  <div class="deck">
+  {cards.map(m => (
+    <article>
+      <div class="front face">
+        <a href={m.path}>
+          {Array.isArray(m.art)
+            ? <span class="split">{m.art.map(name => <span class="picture" style={art(name)} data-art={name}></span>)}</span>
+            : <span class="picture" style={art(m.art)}></span>}
+          <strong>{m.title}</strong>
+        </a>
+        <button type="button" data-flip aria-label={`Read the note on ${m.title}`}>↶</button>
+      </div>
+      <div class="back face" inert>
+        <Postage index={mail.indexOf(m)} cancel/>
+        <p>{m.note}</p>
+        <a href={m.path}>{m.title}</a>
+        <button type="button" data-flip aria-label={`Show ${m.title} illustration`}>↷</button>
+      </div>
+    </article>
+  ))}
+  </div>
+</section>
+<script>
+  import '../../scripts/landing/postcards';
+</script>
+<style>
+  .spread { margin:2.4rem 0 3.4rem; }
+  .deck { display:grid; grid-template-columns:repeat(3,1fr); width:min(100%,82rem); margin:0 auto; }
+  /* The section takes the height that is left, and the cards scale to fit it.
+     Tilt included, the deck is about .315 times as tall as it is wide. */
+  @media(width>=56rem) and (height>=32rem) and (min-aspect-ratio:1/1) {
+    .spread { flex:1; min-height:0; display:grid; align-items:center; container-type:size; margin:clamp(1.2rem,4svh,3rem) 0 0; }
+    .deck { width:min(94cqw,82rem,(100cqh - 1.8rem)/.32); margin-bottom:1.8rem; }
+  }
+  article { position:relative; container-type:inline-size; aspect-ratio:1.25; width:102%; margin-left:-1%; rotate:var(--angle); translate:0 var(--drop,0%); transition:transform 300ms var(--ease-out); }
+  article:first-child { --angle:-7deg; --drop:7%; }
+  article:nth-child(2) { --angle:1.5deg; }
+  article:last-child { --angle:7deg; --drop:8%; }
+  article:focus-within,article:has(.back:not([inert])) {z-index:2}
+  @media(hover:hover) and (prefers-reduced-motion:no-preference) {
+    article:hover { z-index:3; transform:translateY(-8%) rotate(calc(-1 * var(--angle))) scale(1.055); }
+  }
+  .face { position:absolute; inset:0; padding:3.2cqi; background:#fffaf0 url('/visuals/paper-grain.svg'); background-blend-mode:soft-light; box-shadow:0 1px 1px #58371663,0 4px 7px #4e32162b,0 15px 27px #4e321622; backface-visibility:hidden; transform:perspective(900px) rotateY(0); transition:transform .46s var(--ease-in-out); }
+  .face[inert] { visibility:hidden; transition:transform .46s var(--ease-in-out),visibility 0s .23s; transform:perspective(900px) rotateY(180deg); }
+  .back[inert] {transform:perspective(900px) rotateY(-180deg)}
+  .picture { display:block; width:100%; height:60cqi; margin-bottom:2.8cqi; }
+  .split { display:grid; grid-template-columns:repeat(3,1fr); gap:1.6cqi; }
+  .split .picture { background-size:180cqi 120cqi; }
+  .split [data-art=typewriter] { background-position:-121cqi -60cqi; }
+  .split [data-art=laptop] { background-position:-13cqi 0; }
+  .split [data-art=computer] { background-position:-117cqi 0; }
+  .face a { display:block; font:620 8.4cqi/1.12 Fraunces,serif; letter-spacing:-.04em; }
+  .face strong { display:block; font-weight:inherit; }
+  .face [data-flip] { position:absolute; right:3cqi; bottom:2.2cqi; font:500 9cqi/1 system-ui; color:var(--rust); width:15cqi; height:14cqi; min-width:30px; }
+  article:first-child [data-flip] { right:5.5cqi; }
+  /* A larger area to tap than the arrow itself. */
+  .face [data-flip]::after { content:''; position:absolute; inset:-.8rem -.3rem -.1rem -.6rem; }
+  .back {display:flex; flex-direction:column; justify-content:space-between; padding:4cqi}
+  .back :global(.postage) { align-self:end; margin-right:1cqi; rotate:4deg; }
+  .back p { font:540 7.4cqi/1.04 Caveat,cursive; color:#233e55; text-wrap:pretty; }
+  @media(prefers-reduced-motion:no-preference){
+    .spread article {animation:reveal .1s .8s backwards}
+    @keyframes reveal {from{opacity:0}}
+  }
+  @media(width<40rem),(max-aspect-ratio:1/1) {
+    .deck {grid-template-columns:1fr; width:min(100%,34rem); }
+    article:nth-child(n) {--drop:0%;--angle:-4deg;width:68%;margin:0}
+    article:nth-child(even) {--angle:4deg;margin:4% 0 5% auto}
+  }
+</style>

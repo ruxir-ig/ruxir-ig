@@ -1,229 +1,68 @@
 ---
-import Base from '../layouts/Base.astro';
-import { Atmosphere } from '../components/Atmosphere';
-import { HeroLinks } from '../components/HeroLinks';
-import { ProjectsList } from '../components/ProjectsList';
-import { experience, posts, profile, projects } from '../data/site';
-import '../styles/site.css';
+import { email } from '../data/contact.json';
+import Pune from '../layouts/Pune.astro';
+import Postcards from '../components/landing/Postcards.astro';
+import { home } from '../data/postcards';
 ---
-
-<Base>
-  <script is:inline>
-    (function () {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      var fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-      document.documentElement.dataset.nameMotion = fine ? 'drag' : 'touch';
-    })();
-  </script>
-  <div class="site-shell">
-    <div class="site-shader">
-      <Atmosphere client:load />
+<Pune>
+  <section class="intro">
+    <div class="hello" aria-hidden="true">
+      <svg viewBox="0 0 321 55">
+        <path pathLength="1" d="M12 12Q7 27 4 46M34 10Q27 28 24 44M5 31L34 25
+        M37 36Q55 29 46 25C38 22 29 49 46 41L54 36
+        M55 36C72 12 67 0 62 12S46 59 70 34
+        M70 34C86 9 80 3 76 12S60 58 85 33
+        M95 25C86 21 77 46 88 42Q99 38 95 26Q99 33 106 29
+        M118 51Q126 4 137 11Q141 13 136 18M116 31L137 26
+        M138 26L134 42Q147 18 151 27
+        M164 25C155 20 145 46 157 42Q168 38 164 26Q169 33 175 27
+        M175 26L171 42Q190 13 184 39Q201 14 196 34Q192 48 205 37
+        M228 14L217 45M219 17C252 -1 252 29 224 30
+        M248 26Q235 58 260 26Q250 53 269 32
+        M270 26L266 42Q288 12 281 35Q277 49 293 34
+        M292 36Q310 29 301 25C293 22 284 50 305 39
+        M318 10L311 32M309 41l-.3 1"/>
+      </svg>
     </div>
+    <h1>Ruchir Kalokhe</h1>
+    <p class="bio">I build tools for AI developers and contribute to open source.</p>
+    <a class="available" href={`mailto:${email}`}>Open to opportunities
+      <svg viewBox="0 0 170 9" aria-hidden="true"><path pathLength="1" d="M2 6Q71 0 168 4Q89 2 39 7"/></svg>
+    </a>
+  </section>
+  <Postcards cards={home} label="Postcards from Pune"/>
+</Pune>
+<script>
+  import '../scripts/landing/greeting';
+</script>
+<style>
+  .intro { text-align:center; margin:0 auto; position:relative; width:fit-content; }
+  .hello { font:600 clamp(1.6rem,2.7vw,3rem)/1 'Caveat',cursive; color:var(--rust); }
+  .hello { position:relative;margin:0 auto .3em;width:5.75em;height:1em;rotate:-5deg; }
+  .hello svg {width:100%;overflow:visible;stroke:currentColor;fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+  .intro h1 {position:relative}
+  @media(prefers-reduced-motion:no-preference){
+    .hello svg {animation:greet 3.7s both}
+    .hello path {stroke-dasharray:1;animation:ink 1.35s .38s linear both}
+    @keyframes greet {0%,8%{translate:0 130%;opacity:0}24%,81%{translate:0;opacity:1}100%{translate:0 -15%;opacity:0}}
+    .intro h1 {animation:rise .52s var(--ease-out) backwards}
+    @keyframes rise {from{opacity:0;transform:translateY(.16em)}}
+  }
+  .intro h1 { font-size:min(9.4vw,14svh,10rem); line-height:1.12; }
+  .bio { margin:.8rem auto 0; text-wrap:balance; font-size:1.13em; }
+  .available {display:inline-block; position:relative; padding-block:.6rem; margin-bottom:-.6rem; color:var(--rust); font-weight:600;}
+  .available svg {position:absolute; width:100%; left:0; bottom:.15rem; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round;}
 
-    <div class="hero-visual" data-hero-visual aria-hidden="true">
-      <img
-        class="hero-visual__img"
-        data-hero-img
-        src="/visuals/hero-coast.jpg"
-        alt=""
-        width="1024"
-        height="574"
-        decoding="async"
-        fetchpriority="high"
-      />
-      <div class="hero-visual__veil"></div>
-    </div>
-
-    <div class="site-content">
-      <main class="page">
-        <section class="hero" id="about" data-hero>
-          <p class="meta" data-reveal>Pune · Open to opportunities</p>
-          <h1 class="display name-intro" data-name-intro aria-label={`${profile.first} ${profile.last}`}>
-            <span class="name-intro__word name-intro__word--first">
-              <span class="name-intro__motion">
-                {
-                  profile.first.split('').map((letter) => (
-                    <span class="name-intro__letter">{letter}</span>
-                  ))
-                }
-              </span>
-            </span>
-            <span class="name-intro__word name-intro__word--last serif-italic">
-              <span class="name-intro__motion">
-                {
-                  profile.last.split('').map((letter) => (
-                    <span class="name-intro__letter">{letter}</span>
-                  ))
-                }
-              </span>
-            </span>
-          </h1>
-          <p class="hero__role" data-reveal>
-            {profile.role}<br />
-            {profile.interests}
-          </p>
-          <HeroLinks profile={profile} />
-          <div class="hero__actions" data-reveal>
-            <sakuga-button class="hero__cta" type="button" data-hero-cta aria-live="polite">Say hello</sakuga-button>
-          </div>
-        </section>
-
-        <section class="section" id="work">
-          <h2 class="section-label">Projects</h2>
-          <ProjectsList client:load projects={projects} />
-        </section>
-
-        <section class="section" id="experience">
-          <h2 class="section-label">Experience</h2>
-          <div class="experience-list">
-            {
-              experience.map((role) => (
-                <article class="experience">
-                  <div class="experience__meta">
-                    <h3 class="experience__org">
-                      {role.orgHref ? (
-                        <a href={role.orgHref} target="_blank" rel="noopener noreferrer">
-                          {role.org}
-                        </a>
-                      ) : (
-                        role.org
-                      )}
-                    </h3>
-                    <p class="experience__period">{role.period}</p>
-                  </div>
-                  <div class="experience__detail">
-                    <p class="experience__title">{role.title}</p>
-                    <p class="experience__summary">{role.summary}</p>
-                    {
-                      role.highlights && role.highlights.length > 0 && (
-                        <ul class="experience__highlights">
-                          {role.highlights.map((item) => (
-                            <li class="experience__highlight">
-                              <strong class="experience__highlight-label">{item.label}:</strong>{' '}
-                              <span class="experience__highlight-body">
-                                {item.prefix}
-                                {item.links && item.links.length > 0 && (
-                                  <>
-                                    {' ('}
-                                    <span class="experience__highlight-links">
-                                      {item.links.map((link, idx) => (
-                                        <>
-                                          {idx > 0 && (
-                                            <span class="experience__link-sep" aria-hidden="true">
-                                              {' · '}
-                                            </span>
-                                          )}
-                                          <a href={link.href} target="_blank" rel="noopener noreferrer">
-                                            {link.label}
-                                          </a>
-                                        </>
-                                      ))}
-                                    </span>
-                                    {')'}
-                                  </>
-                                )}
-                                {item.suffix && ` ${item.suffix}`}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )
-                    }
-                  </div>
-                </article>
-              ))
-            }
-          </div>
-        </section>
-
-        <section class="section" id="notes">
-          <h2 class="section-label">Notes</h2>
-          <div class="notes-list">
-            {
-              posts.map((post) => (
-                <a class="note" href={`/blog/${post.slug}/`}>
-                  <h3 class="note__title">{post.title}</h3>
-                  <p class="note__excerpt">{post.excerpt}</p>
-                </a>
-              ))
-            }
-          </div>
-        </section>
-      </main>
-
-      <footer class="site-footer" id="contact">
-        <div class="site-footer__art" aria-hidden="true">
-          <img
-            src="/visuals/footer-sunset.jpg"
-            alt=""
-            width="1024"
-            height="576"
-            loading="lazy"
-            decoding="async"
-          />
-          <div class="site-footer__art-veil"></div>
-        </div>
-        <div class="page site-footer__inner">
-          <a
-            class="site-footer__sign"
-            href="https://signature.cnrad.dev/"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Create your own signature"
-          >
-            <svg viewBox="0 0 650 200" width="180" height="52" aria-hidden="true">
-              <path
-                pathLength="1"
-                d="M 238 40 L 418 40 L 223 160 L 373 100 L 478 40 L 238 40 L 493 100 L 73 100 L 553 100 L 538 40 L 493 100 L 373 100 L 178 40"
-                stroke="currentColor"
-                stroke-width="3"
-                fill="none"
-                stroke-linecap="round"
-                stroke-linejoin="round"></path>
-            </svg>
-          </a>
-          <div class="site-footer__contact">
-            <div class="site-footer__email-row">
-              <div class="email-reveal" data-reveal-email role="status">
-                <span aria-hidden="true">qzxmkpavt@nwfsdj.io</span>
-                <span data-email-status>Verifying…</span>
-              </div>
-              <div data-email-details hidden>
-                <a data-email-link></a>
-                <sakuga-button variant="secondary" type="button" data-copy-email>Copy email</sakuga-button>
-              </div>
-            </div>
-            <a href={profile.github} rel="noopener noreferrer" target="_blank">github.com/ruxir-ig</a>
-          </div>
-        </div>
-      </footer>
-    </div>
-  </div>
-  <div data-challenge data-key={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY}></div>
-  <sakuga-toast class="site-toast" data-copy-toast></sakuga-toast>
-  <script is:inline src="/sakuga/button/button.js"></script>
-  <script is:inline src="/sakuga/tabs/tabs.js"></script>
-  <script is:inline src="/sakuga/toast/toast.js"></script>
-  <script>
-    import { bootNameIntro } from '../scripts/name-intro';
-    import { bootSakugaHome } from '../scripts/sakuga-home';
-
-    bootNameIntro();
-    bootSakugaHome();
-
-    const signature = document.querySelector('.site-footer__sign path');
-    if (signature && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const drawing = signature.animate(
-        { strokeDasharray: ['1', '1'], strokeDashoffset: ['1', '0'] },
-        { duration: 1100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      );
-      drawing.pause();
-      const observer = new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        drawing.play();
-      }, { threshold: 0.5 });
-      observer.observe(signature);
-    }
-  </script>
-</Base>
+  @media (prefers-reduced-motion:no-preference){
+    .available path {stroke-dasharray:1; animation:ink .35s .64s ease-out backwards}
+    /* Keep the load animation listed so leaving the link doesn't restart it. */
+    .available:is(:hover,:focus-visible) path {animation:ink .35s .64s ease-out backwards,ink-again .35s ease-out}
+    @keyframes ink-again {from{stroke-dashoffset:1}}
+    @keyframes ink {from{stroke-dashoffset:1}}
+  }
+  @media(width<56rem),(height<32rem),(max-aspect-ratio:1/1) {
+    .intro { margin:1.4rem auto 0; }
+    .intro h1 {font-size:min(11.5vw,22vh)}
+    .bio {font-size:1rem;max-width:32ch}
+  }
+</style>

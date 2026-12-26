@@ -1,0 +1,19 @@
+---
+interface Props { index: number; cancel?: boolean }
+const {index,cancel} = Astro.props;
+---
+<button class="postage" type="button" data-stamp={index} aria-label="Inspect stamp" aria-haspopup="dialog" hidden>
+  <span data-print></span>
+  {cancel && <svg viewBox="0 0 175 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="41"/>
+    <path d="M7 38h86M7 62h86M98 34q17-9 37 0t39 0M98 45q17-9 37 0t39 0M98 56q17-9 37 0t39 0M98 67q17-9 37 0t39 0"/>
+    <text x="50" y="31">PUNE</text><text x="50" y="55">411 001</text><text x="50" y="78">INDIA</text>
+  </svg>}
+</button>
+<style>
+  .postage { position:relative; font-size:max(19cqi,2.05rem); cursor:zoom-in; transition:transform .2s var(--ease-out); }
+  .postage:hover, .postage:focus-visible {transform:rotate(-7deg) scale(1.12)}
+  [data-print] {display:block}
+  svg { position:absolute; height:.87em; top:23%; right:32%; rotate:-13deg; fill:none; stroke:#352d25; stroke-width:1.7; opacity:.74; pointer-events:none; }
+  text { text-anchor:middle; font:700 14px 'Sometype Mono',monospace; stroke:none; fill:#352d25; letter-spacing:1px; }
+</style>

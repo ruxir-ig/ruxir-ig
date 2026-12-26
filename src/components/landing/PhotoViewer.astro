@@ -1,0 +1,25 @@
+<dialog class="photo-viewer" aria-label="Photo">
+  <button class="photo" type="button" aria-describedby="photo-hint"></button>
+  <span class="sr" id="photo-hint">Press to put the photo back.</span>
+</dialog>
+<script>
+  import '../../scripts/landing/photos';
+</script>
+<style is:global>
+  .photo {
+    display:block; container-type:inline-size; background:#fffbef; padding:.55rem .55rem 0;
+    color:#30291f; text-align:center; position:relative; cursor:zoom-in; user-select:none;
+    box-shadow:0 1px 2px #37291840,0 8px 20px #59361926;
+  }
+  .pune .photo:hover {color:#30291f}
+  .photo img {display:block; width:100%; height:auto; background:#d9cdb5;}
+  .photo span {display:block; font:600 clamp(1.05rem,8cqi,1.6rem)/1.05 Caveat,cursive; padding:.45em .1em .55em; text-wrap:balance;}
+  .photo-viewer {margin:auto; padding:0; border:0; width:100%; height:100%; max-width:none; max-height:none; background:transparent; overflow:hidden; cursor:zoom-out;}
+  .photo-viewer[open] {display:grid; place-items:center;}
+  .photo-viewer::backdrop {background:#20170fa8; animation:dim .25s;}
+  .photo-viewer.leaving::backdrop {opacity:0; transition:opacity .25s;}
+  .photo-viewer .photo {cursor:zoom-out; width:min(92vw, (92dvh - 5rem) * var(--ratio), 68rem); padding:clamp(.55rem,1.2vw,1rem) clamp(.55rem,1.2vw,1rem) 0; box-shadow:0 24px 70px #120a0566; outline:none;}
+  .photo-viewer .photo span {font-size:clamp(1.4rem,2.6vw,2.1rem);}
+  html:has(.photo-viewer[open]) {overflow:hidden;}
+  @keyframes dim {from{opacity:0}}
+</style>

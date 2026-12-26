@@ -1,0 +1,153 @@
+---
+import opticalFallback from '../../assets/terrain/optical-760.webp';
+import optical800 from '../../assets/terrain/optical-800.avif';
+import optical1200 from '../../assets/terrain/optical-1200.avif';
+import optical1600 from '../../assets/terrain/optical-1600.avif';
+import radarFallback from '../../assets/terrain/radar-760.webp';
+import radar800 from '../../assets/terrain/radar-800.avif';
+import radar1200 from '../../assets/terrain/radar-1200.avif';
+import radar1600 from '../../assets/terrain/radar-1600.avif';
+import type { StudyId } from '../../data/studies';
+
+interface Props { id: StudyId }
+const { id } = Astro.props;
+// `tiny` is a 28px copy, shown blurred until the picture arrives.
+const views = [
+  { alt: 'Optical photograph of reservoirs among green and brown hills', fallback: opticalFallback, files: [optical800, optical1200, optical1600],
+    tiny: 'data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAACwBQCdASocABMAPt1ip04opaOiMBgIARAbiUATplmAK5xzagzigrHq66kvOGtddqUq+ju+SoAA/rMtfx81VI+IaEik9+d0Em3imaVNbsUy2HrM+5Y5k5x2YU1PWhEB7l85HJro5x8FVb3el4Pbv8EguJfnlvg50HqaBPTA5BRAulrehkMBWQBmNONQv62NUUtUV7cYrCJifcgCW2R0aNtlOplB52AA' },
+  { alt: 'The same landscape in grayscale radar imagery', fallback: radarFallback, files: [radar800, radar1200, radar1600],
+    tiny: 'data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAAAQBQCdASocABMAPt1orFCopaQiqAgBEBuJaQALBOFG7BZh/jm4FoISe3qaoF3BwnAAAP7dbNwgyGWHEgMVKYh3Vb+pQJlnAF2KvtNydAngBaF6xPivypRRL83Wdg3+FKBCOr1QOstK0j9oenUa7IXxKSlyQwsKbb2xX6G0jJJL/AmNtV0+dAAAAAA=' },
+];
+// 1 January to 28 May 2024. Day 74 is the first day of the second record.
+const day = 20;
+---
+<figure class:list={['study-figure', id]}>
+  {id === 'candis' && <>
+    <div class="audit print">
+      <div class="tally"><b data-count>15</b><span>of 100 spots went to edited profiles<br/><em data-method>with keyword matching</em></span></div>
+      <div class="dots" aria-hidden="true">
+        {Array.from({length:100}, (_,i)=><i class:list={{edited:i<15}} style={`--i:${i}`}></i>)}
+      </div>
+    </div>
+    <figcaption>
+      <div class="options" role="group" aria-label="Ranking method">
+        <button aria-pressed="true">Keyword matching</button>
+        <button aria-pressed="false">Candis</button>
+      </div>
+      <span class="sr" aria-live="polite" data-description></span>
+    </figcaption>
+  </>}
+  {id === 'hydrous' && <>
+    <div class="timeline print">
+      <div class="answer"><span data-day>21 Jan 2024</span><strong data-laptop>Dell XPS 13</strong></div>
+      <div class="track">
+        <div class="eras">
+          <span>Dell XPS 13</span><span>MacBook Pro</span>
+        </div>
+        <div class="ticks"></div>
+        <div class="needle"></div>
+        <input type="range" min="0" max="148" value={day} aria-label="Look up laptop by date" aria-valuetext="21 Jan 2024, Dell XPS 13"/>
+      </div>
+      <div class="dates"><span>Jan</span><span>15 Mar</span><span>May</span></div>
+    </div>
+    <figcaption>Drag the date across the switch on 15 March.</figcaption>
+  </>}
+  {id === 'sar' && <>
+    <div class="comparison">
+      {views.map(view => (
+        <picture>
+          <source type="image/avif" srcset={view.files.map(file => `${file.src} ${file.width}w`).join(', ')} sizes="(width < 54rem) 90vw, 48rem"/>
+          <img src={view.fallback.src} alt={view.alt} width="2500" height="1733" fetchpriority="high" style={`background-image:url(${view.tiny})`}/>
+        </picture>
+      ))}
+      <div class="divider"><span>↔</span></div>
+      <span class="label">Radar</span><span class="label">Optical</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal radar image over optical photograph" aria-valuetext="50% radar"/>
+    </div>
+    <figcaption>The color image is the reference photograph. Both images come from the dataset.</figcaption>
+  </>}
+</figure>
+<script>
+  document.querySelectorAll<HTMLElement>('.study-figure').forEach(figure => {
+    const methods = figure.querySelectorAll('button');
+    methods.forEach((button, index) => button.addEventListener('click', () => {
+      methods.forEach(method => method.setAttribute('aria-pressed', String(method === button)));
+      const count = index === 0 ? 15 : 0;
+      figure.classList.toggle('ranked', count === 0);
+      figure.querySelector('[data-count]')!.textContent = String(count);
+      figure.querySelector('[data-method]')!.textContent = index === 0 ? 'with keyword matching' : 'with Candis';
+      figure.querySelector('[data-description]')!.textContent =
+        button.textContent + ' placed ' + count + ' edited profiles in the top 100.';
+    }));
+
+    const range = figure.querySelector('input');
+    if (!range) return;
+    function update(slider: HTMLInputElement) {
+      const n = slider.valueAsNumber;
+      const percent = 100 * n / Number(slider.max);
+      figure.style.setProperty('--position', percent + '%');
+      if (figure.classList.contains('sar')) {
+        slider.setAttribute('aria-valuetext', n + '% radar');
+        const labels = figure.querySelectorAll<HTMLElement>('.label');
+        labels[0].hidden = n < 25;
+        labels[1].hidden = n > 75;
+        return;
+      }
+      const date = new Date(Date.UTC(2024,0,1+n)).toLocaleDateString('en-GB', {
+        day:'numeric', month:'short', year:'numeric', timeZone:'UTC',
+      });
+      const laptop = n < 74 ? 'Dell XPS 13' : 'MacBook Pro';
+      figure.querySelector('[data-day]')!.textContent = date;
+      figure.querySelector('[data-laptop]')!.textContent = laptop;
+      figure.classList.toggle('later', n >= 74);
+      slider.setAttribute('aria-valuetext', date + ', ' + laptop);
+    }
+    range.addEventListener('input', () => update(range));
+    addEventListener('pageshow', () => update(range));
+    update(range);
+  });
+</script>
+<style>
+  figure {container-type:inline-size; --green:#20554c; --red:#ad421e; color:var(--ink)}
+  .print,.comparison {aspect-ratio:1.85;position:relative}
+  .print {display:flex; flex-direction:column;justify-content:center; padding-inline:9%;background:#fff9ea url('/visuals/paper-grain.svg');background-blend-mode:soft-light;}
+  .audit {gap:5cqw}
+  .tally {display:flex;align-items:center;gap:3cqw}
+  .tally b {font:620 14cqw/.85 Fraunces,serif;letter-spacing:-.06em;color:var(--red)}
+  .ranked .tally b {color:var(--green)}
+  .tally span {font-size:clamp(.9rem,3cqw,1.28rem);line-height:1.2;text-align:left}
+  .tally em {font-style:normal;font-weight:650}
+  .dots {display:grid;grid-template-columns:repeat(20,1fr);gap:1.2cqw;justify-items:center}
+  i {width:2.4cqw; aspect-ratio:1;border-radius:50%;background:var(--green)}
+  .edited {transition:scale .28s var(--ease-out),background .2s;transition-delay:calc(var(--i) * 10ms)}
+  figure:not(.ranked) .edited {background:var(--red);scale:1.18; border: .39cqw solid #fbe2be; outline:.15cqw solid var(--red)}
+  .options {display:flex; justify-content:center; gap:1.25rem; color:var(--ink)}
+  button {padding:.4rem 0; min-height:44px; font-size:1rem;}
+  button[aria-pressed=true] {font-weight:700;color:var(--rust); text-decoration:underline;text-underline-offset:.28em;}
+  .hydrous {--position:13.514%}
+  .timeline {background-color:#e0e9d8; color:#173e37; gap:1cqw}
+  .answer {display:grid;gap:1cqw;margin-bottom:4cqw}
+  .answer span,.dates,.label {font:550 clamp(.86rem,2.5cqw,1.05rem)/1.3 'Sometype Mono',monospace}
+  .answer strong {font:600 8cqw/1.05 Fraunces,serif;letter-spacing:-.04em}
+  .track {position:relative}
+  .eras {display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  .eras span {background:#20554c;color:#fff8e9;font-weight:600;font-size:clamp(.82rem,3cqw,1.16rem);line-height:8cqw;text-align:center;transition:background .16s}
+  .later .eras span:first-child, figure:not(.later) .eras span:last-child {background:#9cb9a9;color:#173e37}
+  .ticks {height:2cqw;background:repeating-linear-gradient(to right,#20554c88 0 1px,transparent 1px 2.5%)}
+  .dates {padding-top:1.5cqw;display:flex; justify-content:space-between}
+  .needle,.divider {position:absolute;left:var(--position);width:2px;translate:-50% 0;top:-2cqw;bottom:0;background:#9e3514;box-shadow:0 0 0 1px #fff8}
+  .needle {top:8cqw;bottom:-1cqw}
+  .needle::before {content:'';position:absolute;top:0;left:50%;translate:-50% -50%;width:max(2cqw,12px);aspect-ratio:1;border-radius:50%;background:#9e3514;box-shadow:0 0 0 2px #fff7e6}
+  input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y;}
+  .track input {height:145%}
+  .track:has(:focus-visible),.comparison:has(:focus-visible){outline:3px solid var(--rust);outline-offset:5px}
+  .sar {--position:50%}
+  .comparison {overflow:hidden;aspect-ratio:2500/1733}
+  img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:center/cover}
+  picture+picture img {clip-path:inset(0 calc(100% - var(--position)) 0 0)}
+  .divider {top:0;background:#fff9ec;display:grid;align-items:center;justify-content:center;}
+  .divider span {display:grid;place-items:center;background:#fff9ec;color:var(--ink);width:2.45rem;height:2.45rem;border-radius:50%;box-shadow:0 2px 7px #23180844;font:1.4rem system-ui}
+  .label {position:absolute;bottom:.7rem;left:.7rem;background:#241c14cf;color:white;padding:.15rem .45rem}
+  .label+.label {left:auto;right:.7rem}
+  figcaption {text-align:center; font-size:.92rem; color:#655645; margin-top:.8rem; text-wrap:balance}
+</style>

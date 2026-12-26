@@ -1,0 +1,14 @@
+---
+import type { ImageMetadata } from 'astro';
+interface Props { name: string; alt: string; caption: string; sizes: string; style?: string }
+const { name, alt, caption, sizes, style } = Astro.props;
+const files = import.meta.glob<{ default: ImageMetadata }>('../../assets/photos/*.webp', { eager: true });
+const find = (file: string) => files[`../../assets/photos/${file}.webp`].default;
+const full = find(name);
+const small = find(name + '-560');
+---
+<button class="photo" type="button" data-photo aria-haspopup="dialog" style={style}>
+  <img src={small.src} srcset={`${small.src} ${small.width}w, ${full.src} ${full.width}w`} sizes={sizes}
+    width={full.width} height={full.height} alt={alt} loading="lazy" decoding="async" draggable="false"/>
+  <span>{caption}</span>
+</button>

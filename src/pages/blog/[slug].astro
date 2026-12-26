@@ -1,26 +1,24 @@
 ---
-import Base from '../../layouts/Base.astro';
+import Pune from '../../layouts/Pune.astro';
 import { posts } from '../../data/site';
-import '../../styles/site.css';
+import { day } from '../../lib/day';
 
 export function getStaticPaths() {
-  return posts.map((post) => ({
-    params: { slug: post.slug },
-    props: { post },
-  }));
+  return posts.map(post => ({ params: { slug: post.slug }, props: { post } }));
 }
-
 const { post } = Astro.props;
 ---
-
-<Base title={`${post.title} — Ruchir Kalokhe`} description={post.excerpt}>
-  <main class="page post-page">
-    <a class="post-back" href="/#notes">← Notes</a>
-    <article class="post">
-      <h1 class="post__title">{post.title}</h1>
-      <div class="post__body">
-        {post.body.map((paragraph) => <p>{paragraph}</p>)}
-      </div>
-    </article>
-  </main>
-</Base>
+<Pune page="post" title={post.title} description={post.excerpt}>
+  <article>
+    <time datetime={post.date}>{day(post.date)}</time>
+    <h1>{post.title}</h1>
+    {post.body.map(paragraph => <p>{paragraph}</p>)}
+    <nav class="pagination" aria-label="More pages"><a href="/blog/">← Blog</a></nav>
+  </article>
+</Pune>
+<style>
+  article {width:min(100%,42rem); margin:clamp(2.5rem,6vw,6rem) auto 4rem;}
+  time {font:600 1.7rem/1.2 Caveat,cursive; color:var(--rust);}
+  h1 {font-size:clamp(2.6rem,6vw,4.5rem); text-wrap:balance; margin:.3rem 0 1.6rem;}
+  p {font-size:clamp(1.06rem,1.45vw,1.24rem); line-height:1.65; margin-top:1.2em; text-wrap:pretty;}
+</style>

@@ -1,0 +1,68 @@
+---
+import { email } from '../../data/contact.json';
+import { profile } from '../../data/site';
+---
+<nav class="social" aria-label="Find me">
+  <a href={profile.github} aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+  <a href={profile.twitter} aria-label="Twitter"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z"/></svg></a>
+  <a href={profile.linkedin} aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
+  <a href="/resume/ruchir-kalokhe.pdf" aria-label="Résumé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg></a>
+  <button type="button" aria-label="Email" popovertarget="contact-options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="4" width="21" height="16" rx="2"/><path d="m2.5 6 9.5 7.5L21.5 6"/></svg></button>
+</nav>
+<div popover="auto" id="contact-options">
+  <a href={`mailto:${email}`}>Email me</a>
+  <button type="button" data-copy={email}><span aria-live="polite">Copy email</span></button>
+</div>
+<script>
+  const contact = document.querySelector<HTMLElement>('#contact-options')!;
+  const trigger = document.querySelector('[popovertarget="contact-options"]')!;
+  function align() {
+    const rect = trigger.getBoundingClientRect();
+    // Centered under the icon, but never past the edge of a small screen.
+    contact.style.left = `clamp(.75rem, ${rect.left + rect.width / 2}px - ${contact.offsetWidth / 2}px, 100% - ${contact.offsetWidth}px - .75rem)`;
+    contact.style.top = rect.bottom + scrollY + 6 + 'px';
+  }
+  contact.addEventListener('toggle', event => { if ((event as ToggleEvent).newState === 'open') align(); });
+  contact.addEventListener('click', event => {
+    if ((event.target as Element).closest('a')) contact.hidePopover();
+  });
+  const copy = contact.querySelector<HTMLButtonElement>('[data-copy]')!;
+  const label = copy.querySelector('span')!;
+  let timer = 0;
+  copy.addEventListener('click', async () => {
+    const address = copy.dataset.copy!;
+    try {
+      await navigator.clipboard.writeText(address);
+      label.textContent = 'Copied!';
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { label.textContent = 'Copy email'; }, 1600);
+    } catch {
+      // Without clipboard access, show the address so it can be copied by hand.
+      label.textContent = address;
+      getSelection()?.selectAllChildren(label);
+    }
+  });
+  addEventListener('resize', () => contact.hidePopover());
+</script>
+<style is:global>
+  #contact-options {inset:auto; margin:0; position:absolute; border:1px solid #69451d32;background:#fff9ed;color:var(--ink);padding:.35rem;box-shadow:0 6px 24px #3b231528,0 1px 3px #3b231522;border-radius:.6rem;font:550 .95rem 'Mona Sans',sans-serif}
+  #contact-options:popover-open {display:flex; gap:.2rem;}
+  #contact-options :is(a,button) {padding:.7rem 1rem; border-radius:.35rem; font-weight:600; white-space:nowrap; text-align:center;}
+  #contact-options button {min-width:7.4rem;}
+  #contact-options :is(a,button):is(:hover,:focus-visible) {background:#efe5d2;}
+  .pune .social {gap:clamp(.1rem,.7vw,.6rem);}
+  .social :is(a,button) {display:grid; place-items:center; width:2.75rem; height:2.75rem; padding:0; position:relative;}
+  .social svg {width:1.35rem; height:1.35rem;}
+  .social :is(a,button)::after {
+    content:attr(aria-label); position:absolute; top:88%; left:50%; translate:-50% -3px; opacity:0; pointer-events:none;
+    font:600 1.25rem/1 Caveat,cursive; color:var(--rust); transition:opacity .15s,translate .2s var(--ease-out);
+  }
+  .social :is(a,button):is(:hover,:focus-visible) {color:var(--rust);}
+  .social :is(a,button):is(:hover,:focus-visible)::after {opacity:1; translate:-50% 0;}
+  .social:has(+ :popover-open) button::after {opacity:0;}
+  @media(width<25rem) {
+    .pune .social {gap:0;}
+    .social :is(a,button) {width:2.2rem;}
+    .social svg {width:1.2rem; height:1.2rem;}
+  }
+</style>

@@ -1,0 +1,150 @@
+---
+import Pune from '../layouts/Pune.astro';
+import Social from '../components/landing/Social.astro';
+import Print from '../components/landing/Print.astro';
+import PhotoViewer from '../components/landing/PhotoViewer.astro';
+import portrait from '../assets/ruchir.webp';
+import gdg from '../assets/photos/gdg.webp';
+import { email } from '../data/contact.json';
+import { photos } from '../data/photos';
+
+const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${x};--${prefix}y:${y};--${prefix}w:${w}`;
+---
+<Pune page="about">
+  <article class="about">
+    <aside>
+      <figure>
+        <img src={portrait.src} alt="Illustration of Ruchir by the water" width="460" height="460"/>
+      </figure>
+      <Social/>
+    </aside>
+    <div class="note">
+      <h1>Hi, I’m Ruchir.</h1>
+      <p>I’m studying AI and data science at PES Modern College of Engineering in Pune. I graduate in June 2027.</p>
+      <p>I build software for people who work with AI. Once I’ve built something, I like figuring out what it would take to break it. Could someone get <a href="/projects/candis/">onto a shortlist</a> just by adding a few keywords to their résumé?</p>
+      <p>I love traveling. I’ve put together <a href="#outside">a few photos</a> from the last year and a half. One of them took me as far as my terrace.</p>
+      <p><strong>I’m open to opportunities in machine learning and backend engineering.</strong> If you’re hiring, <a href={`mailto:${email}`}>I’d love to hear from you</a>.</p>
+      <svg viewBox="55 20 520 160" aria-label="Ruchir’s signature" role="img">
+        <path pathLength="1" d="M 238 40 L 418 40 L 223 160 L 373 100 L 478 40 L 238 40 L 493 100 L 73 100 L 553 100 L 538 40 L 493 100 L 373 100 L 178 40"/>
+      </svg>
+    </div>
+
+    <h2 id="community">Hackathons and campus life</h2>
+    <div class="community">
+      <section class="gdg">
+        <div>
+          <img src={gdg.src} alt="Google Developer Groups logo" width={gdg.width} height={gdg.height}/>
+          <h3>GDG on Campus</h3>
+          <p class="aside">AI/ML member, PES Modern College of Engineering</p>
+          <p>In January 2026, I helped lead the team that organized IMACE, our chapter’s open innovation hackathon. I was also on the judging panel.</p>
+        </div>
+        <Print name="imace-certificate" caption="Had fun with the team" alt="Certificate of Appreciation presented to Ruchir Kalokhe as a Management Team Member for IMACE 2026, from GDGC PES’s Modern College of Engineering" sizes="(width < 42rem) 80vw, 17rem" style="rotate:3deg"/>
+      </section>
+      <section class="odoo">
+        <div>
+          <p class="rank">85th <small>of 857 teams</small></p>
+          <h3>Odoo Hackathon</h3>
+          <p>I led our team in a hackathon with teams from across India. We made it to the finals in Gandhinagar, Gujarat.</p>
+        </div>
+        <div class="pair">
+          <Print name="odoo-station" caption="Gandhinagar bound" alt="Three teammates with backpacks walking along a railway platform at night" sizes="(width < 42rem) 45vw, 9rem" style="rotate:-5deg"/>
+          <Print name="odoo-team" caption="Getting ready for an all-nighter" alt="Four teammates in a mirror selfie at the hackathon" sizes="(width < 42rem) 45vw, 9rem" style="rotate:4deg"/>
+        </div>
+      </section>
+      <section class="ranks">
+        <div>
+          <p class="rank">Top 20</p>
+          <h3>MCCIA Hackathon 2026</h3>
+          <p>We built <a href="https://github.com/ruxir-ig/mccia-tracelink">TraceLink</a> to trace a faulty batch back to its suppliers.</p>
+        </div>
+        <div>
+          <p class="rank">236th <small>in India</small></p>
+          <h3>HackRx 6.0</h3>
+        </div>
+      </section>
+    </div>
+
+    <div class="outside" id="outside">
+      <h2>A few postcards</h2>
+      <div class="table">
+        {photos.map(({ name, caption, alt, tilt, wide, narrow }) => (
+          <Print name={name} caption={caption} alt={alt} sizes={`(width < 48rem) ${narrow[2]}vw, ${Math.round(wide[2] * .8)}rem`}
+            style={`--tilt:${tilt}deg;${place(wide, '')};${place(narrow, 'n')}`}/>
+        ))}
+      </div>
+      <nav class="pagination" aria-label="More pages"><a href="/">← All postcards</a><a href="/projects/">Projects →</a></nav>
+    </div>
+  </article>
+  <PhotoViewer/>
+</Pune>
+<style>
+  .about {width:min(100%,64rem); margin:clamp(3rem,7vw,7rem) auto 4rem; display:grid; grid-template-columns:28% 1fr; column-gap:9%;}
+  figure {background:#fffbef; padding:clamp(.5rem,1.1vw,.9rem); rotate:-5deg; box-shadow:0 2px 2px #37291845,0 12px 24px #59361926}
+  aside :global(.social) {justify-content:center; margin-top:1.9rem;}
+  figure img {display:block;width:100%;height:auto}
+  .note {font-size:clamp(1.06rem,1.45vw,1.24rem);line-height:1.6}
+  .note h1 {font-size:clamp(2.3rem,5.2vw,4rem)}
+  .note p {margin-top:1.2em;text-wrap:pretty}
+  .note strong {color:var(--rust)}
+  .note a,.community p a {text-decoration:underline;text-decoration-color:#903820a8; text-underline-offset:.2em;text-decoration-thickness:1px}
+  .note svg {margin-top:1.8em;width:8rem;stroke:#233e55;stroke-width:5;fill:none;stroke-linejoin:round;stroke-dasharray:1}
+
+  .about h2 {font-size:clamp(1.55rem,2.3vw,2.05rem); line-height:1.1; text-wrap:balance; scroll-margin-top:2rem;}
+  h2,.community,.outside {margin-top:clamp(4rem,8vw,7rem);}
+  h3 {font:620 1.5rem/1.2 Fraunces,serif; letter-spacing:-.03em; margin:0;}
+  .aside {color:#675744; font-size:.95em;}
+  .community section p {text-wrap:pretty;}
+  .community section + section {margin-top:2.6rem; padding-top:2.6rem; border-top:1px solid #6653384d;}
+  .community section > p:not(.aside), .community .aside + p {margin-top:.6rem;}
+
+  .gdg img {display:block; width:3.6rem; height:auto; margin-bottom:.7rem;}
+  .gdg,.odoo {display:grid; grid-template-columns:1fr 43%; gap:6%; align-items:center;}
+  .rank {font:700 3.4rem/.95 Caveat,cursive; color:var(--rust); margin-bottom:.35rem;}
+  .rank small {font-size:.5em; font-weight:600;}
+  .ranks {display:grid; grid-template-columns:1fr 1fr; gap:6%;}
+  .rank + h3 + p {margin-top:.35rem;}
+  .pair {display:flex; align-items:flex-start;}
+  .pair :global(.photo) {flex:1 1 0; min-width:0;}
+  .pair :global(.photo:first-child) {margin:3.6rem -.35rem 0 0;}
+  .about :global(.photo) {transition:box-shadow .25s var(--ease-out), scale .25s var(--ease-out);}
+  @media(hover:hover) {
+    .about :global(.photo:hover) {scale:1.035; box-shadow:0 2px 3px #37291840,0 18px 34px #59361940; z-index:1;}
+  }
+
+  .outside {grid-column:1/-1; text-align:center; scroll-margin-top:2rem;}
+  .about .outside h2 {margin:0; font-size:clamp(2.2rem,4.4vw,3.8rem);}
+  .table {
+    --unit:calc(min(90vw,82rem) / 100); position:relative; height:calc(76 * var(--unit));
+    width:calc(100 * var(--unit)); margin:clamp(1.5rem,3vw,3rem) 0 0 calc(50% - 50 * var(--unit));
+  }
+  .table :global(.photo) {
+    position:absolute; left:calc(var(--x) * var(--unit)); top:calc(var(--y) * var(--unit)); width:calc(var(--w) * var(--unit));
+    rotate:var(--tilt);
+  }
+  .table :global(.photo.held) {cursor:grabbing; scale:1.05; box-shadow:0 4px 6px #37291840,0 26px 44px #5936194d;}
+  .table.waiting :global(.photo) {opacity:0}
+  @media(prefers-reduced-motion:no-preference){
+    .note path {animation:sign 1.2s .22s ease-out backwards}
+    @keyframes sign {from{stroke-dashoffset:1}}
+  }
+  @media(width<48rem){
+    .table {--unit:calc(94vw / 100); height:calc(320 * var(--unit));}
+    .table :global(.photo) {left:calc(var(--nx) * var(--unit)); top:calc(var(--ny) * var(--unit)); width:calc(var(--nw) * var(--unit)); padding:.4rem .4rem 0;}
+  }
+  @media(width<23rem){
+    .table :global(.photo span) {font-size:.92rem;}
+  }
+  @media(width<44rem){
+    .about {display:block;margin-block:2rem}
+    figure {width:9.7rem;margin:0 auto}
+    aside {margin-bottom:2.2rem}
+    h1 {text-align:center}
+    .about h2 {font-size:1.9rem}
+    .ranks {display:block}
+    .ranks div + div {margin-top:2.2rem}
+    .community {margin-top:1.5rem}
+    .gdg,.odoo {display:block;}
+    .gdg :global(.photo) {width:82%; margin:1.8rem auto 0;}
+    .pair {margin:1.4rem auto 0; width:92%;}
+  }
+</style>

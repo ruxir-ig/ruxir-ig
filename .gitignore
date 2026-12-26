@@ -32,6 +32,7 @@ bun-debug.log*
 coverage/
 
 # Generated resume artifacts
+public/resume/ruchir-kalokhe.pdf
 resume/*.aux
 resume/*.log
 resume/*.out

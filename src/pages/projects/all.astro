@@ -1,0 +1,65 @@
+---
+import Pune from '../../layouts/Pune.astro';
+import { projects } from '../../data/site';
+import { studies } from '../../data/studies';
+
+const summaries = {
+  candis: 'Ranks job applicants by their experience. I tested whether adding keywords alone could get someone shortlisted.',
+  hydrous: 'Gives AI assistants a memory of what changed and when, so they can answer questions about the past.',
+  sar: 'Estimates the colors of a landscape from a grayscale radar image. You can compare the radar view with a satellite photo.',
+};
+
+const entries: { title: string; href?: string; description: string }[] = [
+  {
+    title: 'AI-assisted software repair',
+    description: 'My team is studying whether AI agents write better fixes when they investigate a bug first, and how much extra time that takes.',
+  },
+  {
+    title: 'Auscult',
+    href: projects.find(p => p.id === 'auscult')!.href,
+    description: 'Removes patient details from logs so developers can replay a healthcare AI agent’s steps and see where it went wrong.',
+  },
+  {
+    title: 'Roomfold',
+    href: 'https://github.com/ruxir-ig/roomfold',
+    description: 'Helps teams find a free meeting room on a floor plan and keeps two people from booking it at the same time.',
+  },
+  {
+    title: 'Company matching',
+    description: 'Compares names and addresses to find the same business across records, even when its name appears in different scripts.',
+  },
+  {
+    title: 'DealFlow360',
+    href: projects.find(p => p.id === 'dealflow')!.href,
+    description: 'Our team built a tool that turns sales quotes into orders and invoices, and adjusts the bill when a subscription changes.',
+  },
+  ...studies.map(({ title, path, id }) => ({ title, href: path, description: summaries[id] })),
+];
+---
+<Pune page="all-projects" title="All projects" description="Projects by Ruchir Kalokhe, from machine learning experiments to tools for teams.">
+  <div class="archive">
+    <h1>All projects</h1>
+    <ul>
+      {entries.map(({title, href, description}) => (
+        <li>
+          <h2>{href ? <a href={href}>{title} <span aria-hidden="true">{href.startsWith('/') ? '→' : '↗'}</span></a> : title}</h2>
+          <p>{description}</p>
+        </li>
+      ))}
+    </ul>
+    <nav class="pagination" aria-label="More pages"><a href="/projects/">← Projects</a><a href="/work/">Work →</a></nav>
+  </div>
+</Pune>
+<style>
+  .archive {width:min(100%,54rem); margin:clamp(2rem,5vw,5rem) auto;}
+  .archive h1 {font-size:clamp(2.8rem,6vw,5rem); margin-bottom:clamp(1.6rem,4vw,3rem);}
+  li {display:grid; grid-template-columns:32% 1fr; gap:.5rem 5%; align-items:baseline; padding:1.45rem 0; border-top:1px solid #6653384d;}
+  li h2 {font-size:clamp(1.4rem,2.4vw,1.75rem); line-height:1.12; text-wrap:balance;}
+  li a {display:inline-block; padding-block:.65rem; margin-block:-.65rem;}
+  li span {color:var(--rust); font:600 .75em 'Mona Sans',sans-serif;}
+  li p {text-wrap:pretty;}
+  .pagination {margin-top:0;}
+  @media(width<48rem) {
+    li {grid-template-columns:1fr; padding:1.25rem 0;}
+  }
+</style>

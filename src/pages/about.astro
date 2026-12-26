@@ -5,7 +5,6 @@ import Print from '../components/landing/Print.astro';
 import PhotoViewer from '../components/landing/PhotoViewer.astro';
 import portrait from '../assets/ruchir.webp';
 import gdg from '../assets/photos/gdg.webp';
-import { email } from '../data/contact.json';
 import { photos } from '../data/photos';
 
 const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${x};--${prefix}y:${y};--${prefix}w:${w}`;
@@ -15,15 +14,19 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
     <aside>
       <figure>
         <img src={portrait.src} alt="Illustration of Ruchir by the water" width="460" height="460"/>
+        <figcaption>Looking for internships!</figcaption>
       </figure>
       <Social/>
     </aside>
     <div class="note">
       <h1>Hi, I’m Ruchir.</h1>
-      <p>I’m studying AI and data science at PES Modern College of Engineering in Pune. I graduate in June 2027.</p>
-      <p>I build software for people who work with AI. Once I’ve built something, I like figuring out what it would take to break it. Could someone get <a href="/projects/candis/">onto a shortlist</a> just by adding a few keywords to their résumé?</p>
-      <p>I love traveling. I’ve put together <a href="#outside">a few photos</a> from the last year and a half. One of them took me as far as my terrace.</p>
-      <p><strong>I’m open to opportunities in machine learning and backend engineering.</strong> If you’re hiring, <a href={`mailto:${email}`}>I’d love to hear from you</a>.</p>
+      <p>I’ve always loved the idea of working on a computer. It started with playing video games. Then I got curious about what was going on inside the computer itself.</p>
+      <p>What amazed me most about multiplayer games was how I could play with my friends without them being nearby and still have just as much fun, maybe even more. That got me curious about the internet and everything you could do with it.</p>
+      <p>This is my corner of it!</p>
+      <p>It brings me so much joy to see someone use <a href="/projects/">something I’ve built</a>, however small.</p>
+      <p>Lately, I’ve been diving into machine learning, exploring everything from <a href="https://github.com/ruxir-ig/SAR-Image-Colorization/blob/6548cdddeeb599d7864c3675d8a1771c454ecd55/model.py#L235-L242">loss functions</a> to <a href="https://github.com/ruxir-ig/MuseTalk-API#gfpgan-optimization">inference optimization</a>. I’ve learned a lot, and there’s still so much I want to figure out.</p>
+      <p>At the end of the day, I want to solve real problems and get that little dopamine hit when I do! That’s what gets me out of bed every morning, excited to build and learn.</p>
+      <p>Thanks for reading.</p>
       <svg viewBox="55 20 520 160" aria-label="Ruchir’s signature" role="img">
         <path pathLength="1" d="M 238 40 L 418 40 L 223 160 L 373 100 L 478 40 L 238 40 L 493 100 L 73 100 L 553 100 L 538 40 L 493 100 L 373 100 L 178 40"/>
       </svg>
@@ -66,6 +69,7 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
 
     <div class="outside" id="outside">
       <h2>A few postcards</h2>
+      <p>I love traveling. I’ve shared a few of my favorite photos below. One of them took me as far as my terrace.</p>
       <div class="table">
         {photos.map(({ name, caption, alt, tilt, wide, narrow }) => (
           <Print name={name} caption={caption} alt={alt} sizes={`(width < 48rem) ${narrow[2]}vw, ${Math.round(wide[2] * .8)}rem`}
@@ -79,13 +83,13 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
 </Pune>
 <style>
   .about {width:min(100%,64rem); margin:clamp(3rem,7vw,7rem) auto 4rem; display:grid; grid-template-columns:28% 1fr; column-gap:9%;}
-  figure {background:#fffbef; padding:clamp(.5rem,1.1vw,.9rem); rotate:-5deg; box-shadow:0 2px 2px #37291845,0 12px 24px #59361926}
+  figure {container-type:inline-size; background:#fffbef; padding:clamp(.5rem,1.1vw,.9rem); padding-bottom:0; rotate:-5deg; box-shadow:0 2px 2px #37291845,0 12px 24px #59361926}
+  figcaption {padding:.5em 0 .6em; text-align:center; text-wrap:balance; font:600 clamp(1.1rem,9cqi,1.5rem)/1.1 Caveat,cursive; color:#315b45}
   aside :global(.social) {justify-content:center; margin-top:1.9rem;}
   figure img {display:block;width:100%;height:auto}
   .note {font-size:clamp(1.06rem,1.45vw,1.24rem);line-height:1.6}
   .note h1 {font-size:clamp(2.3rem,5.2vw,4rem)}
   .note p {margin-top:1.2em;text-wrap:pretty}
-  .note strong {color:var(--rust)}
   .note a,.community p a {text-decoration:underline;text-decoration-color:#903820a8; text-underline-offset:.2em;text-decoration-thickness:1px}
   .note svg {margin-top:1.8em;width:8rem;stroke:#233e55;stroke-width:5;fill:none;stroke-linejoin:round;stroke-dasharray:1}
 
@@ -113,6 +117,7 @@ const place = ([x, y, w]: readonly number[], prefix: string) => `--${prefix}x:${
 
   .outside {grid-column:1/-1; text-align:center; scroll-margin-top:2rem;}
   .about .outside h2 {margin:0; font-size:clamp(2.2rem,4.4vw,3.8rem);}
+  .outside p {max-width:48ch; margin:1rem auto 0; text-wrap:balance}
   .table {
     --unit:calc(min(90vw,82rem) / 100); position:relative; height:calc(76 * var(--unit));
     width:calc(100 * var(--unit)); margin:clamp(1.5rem,3vw,3rem) 0 0 calc(50% - 50 * var(--unit));

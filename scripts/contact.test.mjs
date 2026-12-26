@@ -6,7 +6,7 @@ import contact from '../src/data/contact.json' with { type: 'json' };
 import config from '../vercel.json' with { type: 'json' };
 
 const { email } = contact;
-const routes = ['', 'projects/', 'work/', 'about/', 'projects/candis/', 'projects/hydrous/', 'projects/sar/', 'blog/', 'blog/hello-world/'];
+const routes = ['', 'projects/', 'projects/all/', 'work/', 'about/', 'projects/candis/', 'projects/hydrous/', 'projects/sar/', 'blog/', 'blog/hello-world/'];
 const html = route => readFile(new URL('../dist/' + route + 'index.html', import.meta.url), 'utf8');
 
 test('every page can be found and shared under its own address', async () => {
@@ -40,6 +40,15 @@ test('home links to the blog, home and Projects have three postcards each, and n
   for (const route of routes) {
     for (const [, target] of (await html(route)).matchAll(/<a [^>]*href="\/([^"#]*)/g)) await access(new URL('../dist/' + target, import.meta.url));
   }
+});
+
+test('All projects includes the résumé projects and links back to each case study', async () => {
+  assert.match(await html('projects/'), /href="\/projects\/all\/"/);
+  const archive = await html('projects/all/');
+  for (const name of ['AI-assisted software repair', 'Auscult', 'Roomfold', 'Company matching', 'DealFlow360']) {
+    assert.ok(archive.includes(name), name);
+  }
+  for (const id of ['candis', 'hydrous', 'sar']) assert.ok(archive.includes(`href="/projects/${id}/"`));
 });
 
 test('the résumé link and old URLs resolve to the public PDF', async () => {

@@ -69,7 +69,7 @@ const { cards, label } = Astro.props;
     .spread article {animation:reveal .1s .8s backwards}
     @keyframes reveal {from{opacity:0}}
   }
-  @media(width<40rem),(max-aspect-ratio:1/1) {
+  @media(width<40rem),(aspect-ratio<1/1) {
     .deck {grid-template-columns:1fr; width:min(100%,34rem); }
     article:nth-child(n) {--drop:0%;--angle:-4deg;width:68%;margin:0}
     article:nth-child(even) {--angle:4deg;margin:4% 0 5% auto}

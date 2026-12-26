@@ -7,11 +7,15 @@ import { projects } from '../../data/postcards';
   <div class="projects">
     <h1>Projects</h1>
     <Postcards cards={projects} label="Project postcards"/>
+    <div class="all"><a href="/projects/all/">All projects →</a></div>
     <nav class="pagination" aria-label="More pages"><a href="/">← All postcards</a><a href="/work/">Work →</a></nav>
   </div>
 </Pune>
 <style>
   .projects {flex:1; min-height:0; display:flex; flex-direction:column; width:100%; margin:clamp(.5rem,3vh,2.5rem) auto 0;}
   .projects h1 {text-align:center; font-size:clamp(3rem,9vh,6.5rem);}
-  .pagination {width:min(100%,60rem); margin:0 auto;}
+  .all,.pagination {width:min(100%,60rem); margin:0 auto;}
+  .all {text-align:right;}
+  .all a {display:inline-block; padding:.55rem 0 .85rem; font:600 clamp(1.45rem,2.2vw,1.8rem)/1.1 Caveat,cursive; color:var(--rust);}
+  .all a:hover {text-decoration:underline; text-underline-offset:.15em; text-decoration-thickness:1px;}
 </style>

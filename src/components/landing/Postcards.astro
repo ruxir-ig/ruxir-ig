@@ -39,15 +39,16 @@ const { cards, label } = Astro.props;
     .spread { flex:1; min-height:0; display:grid; align-items:center; container-type:size; margin:clamp(1.2rem,4svh,3rem) 0 0; }
     .deck { width:min(94cqw,82rem,(100cqh - 1.8rem)/.32); margin-bottom:1.8rem; }
   }
-  article { position:relative; container-type:inline-size; aspect-ratio:1.25; width:102%; margin-left:-1%; rotate:var(--angle); translate:0 var(--drop,0%); transition:transform 300ms var(--ease-out); }
+  article { position:relative; container-type:inline-size; aspect-ratio:1.25; width:102%; margin-left:-1%; rotate:var(--angle); translate:0 var(--drop,0%); transition:scale .25s var(--ease-out); }
   article:first-child { --angle:-7deg; --drop:7%; }
   article:nth-child(2) { --angle:1.5deg; }
   article:last-child { --angle:7deg; --drop:8%; }
   article:focus-within,article:has(.back:not([inert])) {z-index:2}
   @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-    article:hover { z-index:3; transform:translateY(-8%) rotate(calc(-1 * var(--angle))) scale(1.055); }
+    article:hover { z-index:3; scale:1.035; }
+    article:hover .face { box-shadow:0 2px 3px #37291840,0 18px 34px #59361940; }
   }
-  .face { position:absolute; inset:0; padding:3.2cqi; background:#fffaf0 url('/visuals/paper-grain.svg'); background-blend-mode:soft-light; box-shadow:0 1px 1px #58371663,0 4px 7px #4e32162b,0 15px 27px #4e321622; backface-visibility:hidden; transform:perspective(900px) rotateY(0); transition:transform .46s var(--ease-in-out); }
+  .face { position:absolute; inset:0; padding:3.2cqi; background:#fffaf0 url('/visuals/paper-grain.svg'); background-blend-mode:soft-light; box-shadow:0 1px 1px #58371663,0 4px 7px #4e32162b,0 15px 27px #4e321622; backface-visibility:hidden; transform:perspective(900px) rotateY(0); transition:transform .46s var(--ease-in-out),box-shadow .25s var(--ease-out); }
   .face[inert] { visibility:hidden; transition:transform .46s var(--ease-in-out),visibility 0s .23s; transform:perspective(900px) rotateY(180deg); }
   .back[inert] {transform:perspective(900px) rotateY(-180deg)}
   .picture { display:block; width:100%; height:60cqi; margin-bottom:2.8cqi; }

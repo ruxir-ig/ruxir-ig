@@ -27,7 +27,7 @@ const imageAlt = 'Sunset over a coastal city with a palm tree and a camper in th
     <link rel="canonical" href={canonical} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ruchir.dev" />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={`${title} — Ruchir Kalokhe`} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
@@ -36,14 +36,14 @@ const imageAlt = 'Sunset over a coastal city with a palm tree and a camper in th
     <meta property="og:image:height" content="512" />
     <meta property="og:image:alt" content={imageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
+    <meta name="twitter:title" content={`${title} — Ruchir Kalokhe`} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={imageAlt} />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="128x128" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="preload" href="/fonts/instrument-serif/normal.woff2" as="font" type="font/woff2" crossorigin />
-    <title>{title}</title>
+    <title>{title.toLowerCase()}</title>
   </head>
   <body>
     <a class="skip-link" href="#about">Skip to content</a>

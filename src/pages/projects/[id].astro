@@ -10,7 +10,7 @@ const {index} = Astro.props;
 const project = studies[index];
 const next = studies[(index + 1) % studies.length];
 ---
-<Pune page={project.id}>
+<Pune page={project.id} title={project.title}>
   <article>
     <header>
       <p class="topic">{project.title} · {project.year}</p>

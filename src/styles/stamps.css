@@ -1,0 +1,95 @@
+/* Stamps, the album they are collected in, and the viewer that enlarges one. */
+html:has(.viewer[open],.album-book[open]) { overflow:hidden; }
+.stamp-print {
+  display:block; position:relative; width:min(1.25em, var(--ratio) * 1em);
+  aspect-ratio:var(--ratio); background:#fffbed;
+  --perforation: transparent .014em, #000 .016em;
+  mask:
+    radial-gradient(circle at top, var(--perforation)) 0 0 / .055em 100% round no-repeat,
+    radial-gradient(circle at bottom, var(--perforation)) 0 0 / .055em 100% round no-repeat,
+    radial-gradient(circle at left, var(--perforation)) 0 0 / 100% .055em no-repeat round,
+    radial-gradient(circle at right, var(--perforation)) 0 0 / 100% .055em no-repeat round;
+  mask-composite:intersect;
+}
+.stamp-print img {
+  width:100%; height:100%; display:block; user-select:none; pointer-events:none;
+  clip-path:inset(5.7% 6.8%);
+}
+.stamp-print :is([data-id="141352"],[data-id="141353"],[data-id="141354"],[data-id="141355"],[data-id="141783"],[data-id="141787"],[data-id="141788"]) {clip-path:inset(3.6% 2.8%);scale:.95}
+[data-print],[data-cover] {filter:drop-shadow(0 1px 2px #26120455)}
+
+.album-book,.viewer { margin:auto; border:0; }
+.album-book::backdrop { background:#211c17c7; }
+.album-book form { position:absolute; top:.7rem; right:.7rem; z-index:1; }
+.album-book form button { width:2.8rem; height:2.8rem; font:400 1.8rem/1 system-ui; border-radius:50%; }
+.album-book form button:hover { background:#8b847338; }
+.album-book {width:min(42rem,94vw);padding:2.2rem 1.5rem; text-align:center; box-shadow:0 12px 64px #1209006b;}
+.album-book h2 {font:620 clamp(1.6rem,5vw,2.5rem)/1.1 Fraunces,serif;letter-spacing:-.03em; text-wrap:balance; margin:0 2.4rem 1.4rem}
+.mounts {display:grid;grid-template-columns:repeat(3,1fr); background:#fff9e7; box-shadow:0 3px 4px #583a1c35;}
+.mounts button {padding:1.2rem .25rem;cursor:zoom-in;display:grid; grid-template-rows:auto 1fr; align-content:start; gap:.2rem;}
+.mounts [data-print] { display:grid;place-items:center;font-size:min(8.5rem,20vw,18svh);height:1.12em;transition:transform .2s var(--ease-out); }
+.mounts button:disabled {cursor:default}
+.mounts button:disabled [data-print] {filter:none}
+.locked {background:#e3d8c0; display:grid; place-items:center;}
+.locked svg {width:.24em; fill:none; stroke:#8c7b64; stroke-width:1.8; stroke-linecap:round;}
+.mounts button:not(:disabled):hover [data-print] {transform:translateY(-4px) rotate(-4deg)}
+.mounts small {font-size:.9rem; line-height:1.35; text-wrap:balance; padding-inline:.4rem; color:#695a4b;}
+.viewer {
+  width:100%; height:100%; max-height:none; max-width:none; padding:0;
+  overflow:hidden; background:transparent; outline:none;
+}
+.viewer::backdrop {
+  background:#20170f88;
+}
+.stage {
+  width:100%; height:100%; display:grid; place-items:center; position:relative;
+  cursor:zoom-out; user-select:none; touch-action:none; container-type:size;
+}
+.specimen {
+  position:absolute; cursor:grab; transform-origin:center;
+  will-change:transform; box-shadow:6px 23px 34px #170b0459;
+}
+.tools {position:absolute;right:4vw;top:max(1rem,4dvh);display:flex;gap:.45rem}
+.tools button {background:#fff9eb;color:#362917;height:42px;border-radius:2rem;padding:0 1rem;font:600 1rem 'Mona Sans',sans-serif}
+.tools [data-close] {width:42px;padding:0;font:1.65rem system-ui}
+.tools button:hover {color:#903820;background:white}
+.turn {transform-style:preserve-3d;transition:transform .46s var(--ease-in-out)}
+.turn.reversed {transform:rotateY(180deg)}
+.obverse,.story {backface-visibility:hidden}
+.story.stamp-print {position:absolute;inset:0;width:100%;height:100%;transform:rotateY(180deg);
+  font-size:min(86cqw / var(--ratio),66cqh);container-type:size;display:grid;place-items:center;color:#233e55}
+.story > div {width:84%;font:550 min(7.4cqw,10cqh,2.35rem)/1.1 Caveat,cursive}
+.story strong {color:#903820;display:block;margin-bottom:.38em}
+.specimen:active {cursor:grabbing}
+.obverse .stamp-print {
+  width:min(86cqw, 66cqh * var(--ratio), 48rem);
+  font-size:min(86cqw / var(--ratio), 66cqh, 48rem / var(--ratio));
+}
+@media(width<42rem){
+  .album-book {padding:2rem .65rem 1rem}
+  .mounts small {font-size:.8rem}
+}
+/* One line of the story, measured to know how many lines the pen has to write. */
+.story .line {position:absolute; visibility:hidden;}
+/* --spot is where the stamp sits on the postcard or in the album. One easing curve runs over
+   the whole pick-up; it is split in two because CSS eases each step of an animation by itself. */
+.specimen.lifting {animation:pick-up .43s}
+@keyframes pick-up {
+  0% {transform:var(--spot); animation-timing-function:cubic-bezier(.336,.455,.602,.778)}
+  24.62% {transform:perspective(1100px) rotateX(8deg) rotateY(-16deg) rotateZ(-4deg) scale(1.03); animation-timing-function:cubic-bezier(.184,.736,.455,1)}
+}
+.specimen.returning {animation:put-back .25s cubic-bezier(.42,0,.35,1) forwards}
+@keyframes put-back {to {transform:var(--spot)}}
+/* A new stamp makes the album pop. Two names, so the second stamp in a row pops as well. */
+.album.pop-odd {animation:pop-odd .42s .26s backwards}
+.album.pop-even {animation:pop-even .42s .26s backwards}
+@keyframes pop-odd {
+  0% {scale:.6; opacity:0; animation-timing-function:cubic-bezier(0,0,.439,.536)}
+  42.46% {scale:1.12; opacity:1; animation-timing-function:cubic-bezier(.316,.531,.684,1)}
+  100% {scale:1}
+}
+@keyframes pop-even {
+  0% {scale:.6; opacity:0; animation-timing-function:cubic-bezier(0,0,.439,.536)}
+  42.46% {scale:1.12; opacity:1; animation-timing-function:cubic-bezier(.316,.531,.684,1)}
+  100% {scale:1}
+}

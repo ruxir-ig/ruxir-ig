@@ -1,0 +1,67 @@
+/// The postcards on the homepage and the Projects page.
+namespace pune
+
+/// Four pictures are quadrants of one sheet. The switchboard is its own file.
+@derive(Copy, Eq, Show)
+pub enum Art { Laptop, Computer, Bird, Typewriter, Switchboard }
+
+pub fn Art.name(a: Art) -> str {
+    match a {
+        .Laptop => "laptop",
+        .Computer => "computer",
+        .Bird => "bird",
+        .Typewriter => "typewriter",
+        .Switchboard => "switchboard",
+    }
+}
+
+/// Inline style that sets `--art` to the picture.
+pub fn art(a: Art) -> str {
+    let position = match a {
+        .Laptop => "0% 0%",
+        .Computer => "100% 0%",
+        .Bird => "0% 100%",
+        .Typewriter => "100% 100%",
+        .Switchboard => { return "--art:url(/visuals/pune-switchboard.avif) center/cover" }
+    }
+    "--art:url(/visuals/pune-postcards.avif) $position/201% 201%"
+}
+
+pub struct Postcard {
+    pub title: str
+    pub path: str
+    /// Three pictures make a split postcard.
+    pub art: Vec<Art>
+    pub note: str
+}
+
+/// Every postcard: three on the homepage, then three on the Projects page. A visitor's stamps
+/// are stored in this order.
+pub fn postcards() -> Vec<Postcard> {
+    [
+        Postcard {
+            title: "Projects", path: "/projects/", art: [.Computer, .Typewriter, .Laptop],
+            note: "Keyword search let 15 weak profiles into the top 100. Candis let in none.",
+        },
+        Postcard {
+            title: "Work", path: "/work/", art: [.Switchboard],
+            note: "I built one API for running AI models across multiple GPU providers at In2peta.",
+        },
+        Postcard {
+            title: "About me", path: "/about/", art: [.Bird],
+            note: "A little hello from Pune. Curious about something I built? Write back!",
+        },
+        Postcard {
+            title: "Candis", path: "/projects/candis/", art: [.Typewriter],
+            note: "I stuffed 500 profiles with AI keywords. Keyword search let 15 into the top 100. Candis let in none.",
+        },
+        Postcard {
+            title: "Hydrous", path: "/projects/hydrous/", art: [.Laptop],
+            note: "I swapped my Dell for a MacBook in March. Ask about January and the answer is still the Dell.",
+        },
+        Postcard {
+            title: "SAR Colorization", path: "/projects/sar/", art: [.Computer],
+            note: "Radar images come in gray. I trained a model to guess the colors of the land.",
+        },
+    ]
+}

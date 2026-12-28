@@ -1,0 +1,30 @@
+/* The greeting on the homepage. */
+.intro { text-align:center; margin:0 auto; position:relative; width:fit-content; }
+.hello { font:600 clamp(1.6rem,2.7vw,3rem)/1 'Caveat',cursive; color:var(--rust); }
+.hello { position:relative;margin:0 auto .3em;width:5.75em;height:1em;rotate:-5deg; }
+.hello svg {width:100%;overflow:visible;stroke:currentColor;fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.intro h1 {position:relative}
+@media(prefers-reduced-motion:no-preference){
+  .hello svg {animation:greet 3.7s both}
+  .hello path {stroke-dasharray:1;animation:ink 1.35s .38s linear both}
+  @keyframes greet {0%,8%{translate:0 130%;opacity:0}24%,81%{translate:0;opacity:1}100%{translate:0 -15%;opacity:0}}
+  .intro h1 {animation:rise .52s var(--ease-out) backwards}
+  @keyframes rise {from{opacity:0;transform:translateY(.16em)}}
+}
+.intro h1 { font-size:min(9.4vw,14svh,10rem); line-height:1.12; }
+.bio { margin:.8rem auto 0; text-wrap:balance; font-size:1.13em; }
+.available {display:inline-block; position:relative; padding-block:.6rem; margin-bottom:-.6rem; color:var(--rust); font-weight:600;}
+.available svg {position:absolute; width:100%; left:0; bottom:.15rem; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round;}
+
+@media (prefers-reduced-motion:no-preference){
+  .available path {stroke-dasharray:1; animation:ink .35s .64s ease-out backwards}
+  /* Keep the load animation listed so leaving the link doesn't restart it. */
+  .available:is(:hover,:focus-visible) path {animation:ink .35s .64s ease-out backwards,ink-again .35s ease-out}
+  @keyframes ink-again {from{stroke-dashoffset:1}}
+  @keyframes ink {from{stroke-dashoffset:1}}
+}
+@media(width<56rem),(height<32rem),(max-aspect-ratio:1/1) {
+  .intro { margin:1.4rem auto 0; }
+  .intro h1 {font-size:min(11.5vw,22vh)}
+  .bio {font-size:1rem;max-width:32ch}
+}

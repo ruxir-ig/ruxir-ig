@@ -1,0 +1,62 @@
+/// The stamps a visitor has collected, kept in local storage.
+namespace pune
+
+/// Visitors already have collections under this key, so its format can't change.
+pub const COLLECTION_KEY: str = "pune.postcards.v3"
+
+/// `ids` holds one stamp for each postcard, in the order of `postcards()`. `found` holds the
+/// positions the visitor has turned over, oldest first.
+@derive(std.Json)
+pub struct Collection {
+    pub ids: Vec<u32>
+    pub found: Vec<u32>
+}
+
+/// `.None` for anything that isn't a complete collection of different, known stamps.
+pub fn Collection.parse(json: str) -> Option<Collection> {
+    let c = std.json.decode<Collection>(json) catch { _ => return .None }
+    let count = postcards().len()
+    if c.ids.len() != count { return .None }
+    for i in 0..count {
+        if stamp_index(c.ids[i]) is .None { return .None }
+        for j in 0..i { if c.ids[i] == c.ids[j] { return .None } }
+    }
+    c.found.retain { at => at.to_u64() < count }
+    .Some(c)
+}
+
+/// A random stamp for each postcard. `seed` can be any number, such as a time.
+pub fn Collection.deal(seed: u64) -> Collection {
+    let pool = [s.id for s in STAMPS]
+    let random = seed ^ 0x9e37_79b9_7f4a_7c15
+    let ids: Vec<u32> = []
+    for _ in 0..postcards().len() {
+        random = next_random(random)
+        let pick = (random >> 11) % pool.len()
+        ids.push(pool[pick])
+        let _ = pool.remove(pick) ?? 0
+    }
+    Collection { ids, found: [] }
+}
+
+/// SplitMix64: close seeds, such as two load times, still give unrelated numbers.
+@overflow(wrap)
+priv fn next_random(state: u64) -> u64 {
+    let z = state + 0x9e37_79b9_7f4a_7c15
+    z = (z ^ (z >> 30)) * 0xbf58_476d_1ce4_e5b9
+    z = (z ^ (z >> 27)) * 0x94d0_49bb_1331_11eb
+    z ^ (z >> 31)
+}
+
+/// Unlocks a stamp in the album. Returns whether it is new.
+pub fn Collection.find(mut c: Collection, position: u32) -> bool {
+    if c.found.contains(position) { return false }
+    c.found.push(position)
+    true
+}
+
+/// Position in `STAMPS`.
+pub fn stamp_index(id: u32) -> Option<u64> {
+    for i in 0..STAMPS.len() { if STAMPS[i].id == id { return .Some(i) } }
+    .None
+}

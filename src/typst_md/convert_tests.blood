@@ -71,3 +71,14 @@ test "bold boundaries and adjacent hash cleanup" {
     assert convert(input) == "# Resume\n\n## esc\n\n**a** **b** c # x datetime(unclosed\n\n"
 }
 
+test "file conversion normalizes CRLF and preserves messages and failure status" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Signals.Test } {
+        let opt = Options { input: "cv.typ", output: "cv.md" }
+        assert run(opt)? == 1
+        assert std.sys.Stdio.Capture.stderr_text()? == "Error: File 'cv.typ' not found\n"
+        std.sys.write_text("cv.typ", "#custom-title(\"Notes\")[start\r\nend]")?
+        assert run(opt)? == 0
+        assert std.sys.Fs.read_text("cv.md")? == "# Resume\n\n## Notes\n\nstart\nend\n\n"
+        assert std.sys.Stdio.Capture.stdout_text()? == "Converting cv.typ to cv.md...\n✓ Successfully converted to cv.md\n"
+    }
+}

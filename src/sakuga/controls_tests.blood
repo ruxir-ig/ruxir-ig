@@ -193,3 +193,12 @@ test "resuming a hidden page only requests a new frame if the last one fired" {
     frames(mut s, 1)
     assert s.time > 0.0
 }
+
+test "type dust follows edits in the middle of the field" {
+    assert edit_prefix("abc", "aXbc") == "aX"
+    assert edit_prefix("aXbc", "abc") == "a"
+    assert edit_prefix("abc", "bc") == ""
+    assert edit_prefix("abc", "abcd") == "abcd"
+    assert edit_prefix("草の色", "草の緑色") == "草の緑"
+    assert edit_prefix("àxyz", "Ġxyz") == "Ġ"
+}

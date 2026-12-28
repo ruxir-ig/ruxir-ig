@@ -55,8 +55,23 @@ priv fn focus_field(mut s: LabState) {
           dir: -1.05, r: 5.0, len: 17.0, fan: 0.36, life: 0.5)
 }
 
+// The host sends values without a caret. Infer the end of the edit from the unchanged suffix.
+// Prefer the rightmost position when adjacent repeated letters make the edit ambiguous.
+priv fn edit_prefix(before: str, after: str) -> str {
+    let common = 0u64
+    let limit = std.num.min(before.len(), after.len())
+    while common < limit && before.byte(common) == after.byte(common) { common += 1 }
+    let old_end = before.len()
+    let end = after.len()
+    while old_end > common && end > common && before.byte(old_end - 1) == after.byte(end - 1) {
+        old_end -= 1
+        end -= 1
+    }
+    while end < after.len() && !after.is_char_boundary(end) { end += 1 }
+    after[0..end].clone()
+}
+
 priv fn text_change(mut s: LabState, value: str, mut cmds: web.Cmds<LabMsg>) {
-    // The host exposes the value, but no caret index. A hidden mirror uses the actual font.
     let bytes = 0u64
     let units = 0u64
     for ch in value.chars() {
@@ -64,8 +79,9 @@ priv fn text_change(mut s: LabState, value: str, mut cmds: web.Cmds<LabMsg>) {
         if units > 30 { break }
         bytes += if ch <= 127 { 1 } else if ch <= 2047 { 2 } else if ch <= 65535 { 3 } else { 4 }
     }
-    s.input = value[0..bytes].clone()
-    s.said[INPUT] = "input: \"${s.input}\""
+    s.prefix = edit_prefix(s.input, value)
+    s.input = value.clone()
+    s.said[INPUT] = "input: \"${value[0..bytes]}\""
     s.field.x = 0.985
     cmds.measure(32, ".mirror")
 }

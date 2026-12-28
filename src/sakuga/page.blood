@@ -215,7 +215,7 @@ priv fn field_view(mut v: web.View<LabMsg>, s: LabState) {
     v.span { v =>
         v.aria_hidden()
         v.class("mirror")
-        if !s.input.is_empty() { v.text(s.input) }
+        if !s.prefix.is_empty() { v.text(s.prefix) }
     }
 }
 

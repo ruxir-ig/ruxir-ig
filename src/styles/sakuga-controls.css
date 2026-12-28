@@ -69,11 +69,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   box-shadow: none;
 }
 
-.sk-button .btn:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
-
 .sk-button .ok {
   display: inline-block;
   width: calc(var(--ok, 0) * 24px);
@@ -141,11 +136,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   outline-offset: 3px;
 }
 
-.sk-checkbox[disabled] label {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
 .sk-input input {
   width: var(--sk-input-width, 230px);
   max-width: 100%;
@@ -163,10 +153,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
 
 .sk-input input::placeholder {
   color: var(--sk-dim);
-}
-
-.sk-input input:disabled {
-  opacity: .5;
 }
 
 .sk-progress {
@@ -282,11 +268,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   outline-offset: 3px;
 }
 
-.sk-radio[disabled] label {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
 .sk-rating .stars {
   display: flex;
 }
@@ -299,11 +280,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   background: none;
   cursor: pointer;
   will-change: transform;
-}
-
-.sk-rating button:disabled {
-  cursor: not-allowed;
-  opacity: .5;
 }
 
 .sk-rating svg {
@@ -399,14 +375,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   cursor: ew-resize;
 }
 
-.sk-slider input:disabled {
-  cursor: not-allowed;
-}
-
-.sk-slider[disabled] .sld {
-  opacity: .5;
-}
-
 .sk-slider .sld:has(input:focus-visible) {
   outline: 2.5px solid var(--sk-acc);
   outline-offset: 6px;
@@ -478,7 +446,8 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 236px;
+  width: max-content;
+  min-width: 236px;
   padding: 12px 14px;
   border: var(--sk-bw) solid var(--sk-ink);
   border-radius: var(--sk-r);
@@ -551,11 +520,6 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   border-radius: 27px;
   background: none;
   cursor: pointer;
-}
-
-.sk-toggle .tog:disabled {
-  cursor: not-allowed;
-  opacity: .5;
 }
 
 .sk-toggle .sheet {

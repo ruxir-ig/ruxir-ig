@@ -98,7 +98,6 @@ priv fn card(mut v: web.View<LabMsg>, s: LabState, id: u64, copy: Card) {
             v.div { v =>
                 v.class(if id == SAVE { "sk sk-button" } else { "sk sk-${copy.kind}" })
                 v.id("sk-$id")
-                v.bool_attr("disabled", s.disabled[id])
                 if id == PRIMARY || id == RATING || id == PROGRESS {
                     v.canvas { v => v.class("back"); v.aria_hidden() }
                 }
@@ -111,7 +110,6 @@ priv fn card(mut v: web.View<LabMsg>, s: LabState, id: u64, copy: Card) {
                         v.attr("part", "switch")
                         v.aria("checked", "${s.toggle}")
                         v.aria_label("Notifications")
-                        v.disabled(s.disabled[id])
                         v.on_click(.Activate(id))
                         v.span { v => v.class("sheet"); v.aria_hidden() }
                     }
@@ -137,7 +135,6 @@ priv fn card(mut v: web.View<LabMsg>, s: LabState, id: u64, copy: Card) {
 priv fn squash_bindings(mut v: web.View<LabMsg>, s: LabState, id: u64) {
     v.type_attr("button")
     v.attr("part", "button")
-    v.disabled(s.disabled[id])
     v.on_pointer_down(.Press(id))
     v.on_pointer_up(.Release(id))
     v.on_pointer_leave(.Release(id))
@@ -178,7 +175,6 @@ priv fn choices(mut v: web.View<LabMsg>, s: LabState, id: u64) {
         v.label { v =>
             v.attr("part", if radio { "option" } else { "label" })
             v.input { v =>
-                v.disabled(s.disabled[id])
                 if radio {
                     v.type_attr("radio")
                     v.attr("name", "plan")
@@ -208,7 +204,6 @@ priv fn field_view(mut v: web.View<LabMsg>, s: LabState) {
         v.attr("placeholder", "Type something")
         v.aria_label("Text")
         v.attr("autocomplete", "off")
-        v.disabled(s.disabled[INPUT])
         v.on_focus(.Focus)
         v.on_input(.Change(INPUT))
     }
@@ -233,7 +228,7 @@ priv fn slider_view(mut v: web.View<LabMsg>, s: LabState) {
             v.attr("step", "1")
             v.attr("value", "30")
             v.aria_label("Volume")
-            v.disabled(!s.ready || s.disabled[SLIDER])
+            v.disabled(!s.ready)
             v.on_input(.Change(SLIDER))
             v.on_change(.Change(SLIDER))
         }
@@ -258,7 +253,6 @@ priv fn tabs_view(mut v: web.View<LabMsg>, s: LabState) {
                 v.aria("selected", "${s.tabs.selected == i}")
                 v.tabindex(if s.tabs.selected == i { "0" } else { "-1" })
                 v.attr("data-value", tab_name(i))
-                v.disabled(s.disabled[TABS])
                 v.on_click(.PickTab(i))
                 v.on_keydown(.TabKey(i))
                 v.text(tab_name(i))
@@ -283,7 +277,6 @@ priv fn stars_view(mut v: web.View<LabMsg>, s: LabState) {
                 v.aria("checked", "${i == s.rating.score}")
                 v.tabindex(if i == std.num.max(1u64, s.rating.score) { "0" } else { "-1" })
                 v.aria_label(if i == 1 { "1 star" } else { "$i stars" })
-                v.disabled(s.disabled[RATING])
                 v.on_click(.Rate(i))
                 v.on_keydown(.RateKey)
                 v.svg("0 0 24 24") { v =>

@@ -10,6 +10,19 @@ priv fn skip_space(s: str, at: u64) -> u64 {
     i
 }
 
+/// Unlike `trim`, also removes spaces outside ASCII, such as nonbreaking ones.
+priv fn trimmed(s: str) -> str {
+    let start = skip_space(s, 0)
+    let end = start
+    let i = start
+    while i < s.len() {
+        let next = i + std.text.scalar_len(s.byte(i))
+        if !space(s, i) { end = next }
+        i = next
+    }
+    s[start..end].clone()
+}
+
 priv fn variables(s: str) -> Map<str, str> {
     let vars = Map.new<str, str>()
     let pos = 0u64
@@ -96,7 +109,7 @@ priv fn closing(s: str, start: u64) -> Option<u64> {
 }
 
 priv fn argument(text: str) -> str {
-    let v = text.trim()
+    let v = trimmed(text)
     if v.len() >= 2 && v.starts_with("\"") && v.ends_with("\"") {
         return v[1..v.len() - 1].clone()
     }
@@ -140,7 +153,7 @@ priv fn entries(s: str, heading: str, required: u64) -> str {
         if std.text.char_count(s[pos..open]) > 4 { continue }
         pos = open + 1
         let .Some(close) = closing(s, pos) else { continue }
-        let details = s[pos..close].trim()
+        let details = trimmed(s[pos..close])
         pos = close + 1
         if args.len() < required { continue }
         lines.push("### ${args[0]}")
@@ -198,7 +211,7 @@ pub fn convert(s: str) -> str {
         // Keep scanning inside this section: a nested title is also a separate match.
         let .Some(close) = closing(s, pos) else { continue }
         md.push("## $title\n")
-        md.push(section(s[pos..close].trim()))
+        md.push(section(trimmed(s[pos..close])))
         md.push("\n")
     }
     std.text.join(md, "\n")

@@ -104,7 +104,6 @@ pub struct LabState {
     rects: [Rect; 12] = [Rect {}; 12]
     tab_rects: [Rect; 3] = [Rect {}; 3]
     toast_box: Rect = Rect {}
-    disabled: [bool; 12] = [false; 12]
     said: Vec<str> = Vec.filled<str>(12, "")
     buttons: [Squash; 12] = [Squash {}; 12]
     ok: Spring = spring(0.0, 420.0, 14.0)
@@ -134,15 +133,6 @@ pub fn lab_new(_init: str) -> LabState { LabState {} }
 
 
 pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cmds<LabMsg>) -> bool {
-    let id = match msg {
-        .Press(i) | .Release(i) | .Activate(i) | .Change(i) => i,
-        .Focus => INPUT,
-        .PickTab(_) | .TabKey(_) => TABS,
-        .Rate(_) | .RateKey => RATING,
-        .Hint | .HintKey => HELP,
-        .Theme(_) | .Wheel | .Dismiss => 12u64,
-    }
-    if id < 12 && s.disabled[id] { return false }
     match msg {
         .Theme(original) => {
             s.fx.original = original
@@ -185,6 +175,7 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
                 flip_frame(s, mut cmds)
             } else if i == PROGRESS {
                 reset_progress(mut s.progress)
+                cmds.set_style_sel(".prog", "--v", "0")
                 s.said[i] = "loading again…"
             } else if i == HELP { hint(mut s, true) }
         },

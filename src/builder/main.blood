@@ -143,7 +143,7 @@ priv fn sakuga_page(mut site: web_build.Site) needs { std.sys.Fs } fails { std.s
     let spec = web.IslandSpec { name: "lab", src: wasm, trigger: .Load }
     v.island_of<web.NoMsg, sakuga.LabState, sakuga.LabMsg>(spec, sakuga.lab_new, sakuga.lab_draw)
     let h = page_head(site, route, "Motion Lab",
-        "Twelve ordinary controls that react like anime. A playground for the Sakuga VFX custom elements.",
+        "Twelve ordinary controls that react like anime. A playground for the Sakuga VFX controls.",
         "#141a28")
     h.preload_font("/fonts/instrument-serif/normal.woff2")
     h.stylesheet(css)

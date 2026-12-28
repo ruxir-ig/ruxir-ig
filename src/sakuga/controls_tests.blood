@@ -17,27 +17,14 @@ priv fn frames(mut s: LabState, n: u64) {
     }
 }
 
-test "disabled controls cannot trigger effects, feedback or selection" {
+test "replaying the progress bar empties it at once" {
     let s = lab_new("")
-    s.disabled = [true; 12]
-    for id in [PRIMARY, SECONDARY, TOGGLE, SAVE, HELP, PROGRESS] {
-        send(mut s, .Press(id), web.EVENT_POINTER_DOWN, "")
-        click(mut s, id)
-    }
-    send(mut s, .Change(SLIDER), web.EVENT_INPUT, "95")
-    send(mut s, .Change(CHECK), web.EVENT_CHANGE, "1")
-    send(mut s, .Change(RADIO), web.EVENT_CHANGE, "b")
-    send(mut s, .Change(INPUT), web.EVENT_INPUT, "abc")
-    send(mut s, .Focus, web.EVENT_FOCUS, "")
-    send(mut s, .PickTab(1), web.EVENT_CLICK, "")
-    send(mut s, .TabKey(0), web.EVENT_KEYDOWN, "End")
-    send(mut s, .Rate(5), web.EVENT_CLICK, "")
-    send(mut s, .RateKey, web.EVENT_KEYDOWN, "ArrowRight")
-    send(mut s, .Hint, web.EVENT_FOCUS, "")
-    assert s.fx.live.is_empty() && !s.toggle && !s.checked && !s.radio_b
-    assert s.tabs.selected == 0 && s.rating.score == 0 && s.slider.value == 30
-    assert s.input == "" && s.toast.phase == 0 && !s.hint
-    for feedback in s.said { assert feedback == "" }
+    frames(mut s, 120)
+    assert s.progress.p > 0.0
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_on(mut s, .Activate(PROGRESS), web.Event.text(web.EVENT_CLICK, ""), mut cmds)
+    assert s.progress.p == 0.0
+    assert cmds.host.len() == 1 && cmds.host[0].kind == web.CMD_SET_STYLE_SEL
 }
 
 test "primary squashes, rebounds, confirms and clears while secondary only squashes" {

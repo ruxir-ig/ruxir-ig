@@ -93,13 +93,14 @@ priv const ENVELOPE_RECT: u32 = 8
 priv const MENU_RECT: u32 = 9
 priv const MENU_CLOSE: u32 = 10
 priv const COPY_CHECK: u32 = 11
-priv const COPIED_RECT: u32 = 12
+priv const ASK_RECT: u32 = 12
 priv const WINDOW_SIZE: u32 = 13
 priv const OPEN_FRAME: u32 = 14
 priv const ENLARGED_RECT: u32 = 15
 priv const FROM_RECT: u32 = 16
 priv const TO_RECT: u32 = 17
 priv const DIALOG_SIZE: u32 = 18
+priv const DIALOG_RECT: u32 = 19
 /// Adds the generation, as in `Viewer`.
 priv const PUT_BACK: u32 = 1_000_000
 
@@ -160,7 +161,7 @@ priv fn AboutState.closed(mut s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
     s.leaving = false
     s.spot = ""
     s.dialog_size = Point { x: 0.0, y: 0.0 }
-    cmds.focus_sel(print_selector(i))
+    focus_in_place(mut cmds, print_selector(i))
 }
 
 /// Transform that lays the enlarged photo over its print, whose bounding box is `r`.
@@ -205,7 +206,7 @@ pub fn about_on(mut s: AboutState, move msg: AboutMsg, ev: web.Event, mut cmds: 
                 return false
             }
             s.open = .Some(i)
-            if !s.reduced { cmds.raf(OPEN_FRAME) }
+            cmds.raf(OPEN_FRAME)
         }
         .Press(i) => {
             s.dragged = false
@@ -308,6 +309,14 @@ pub fn about_notify(mut s: AboutState, ev: web.HostEvent, mut cmds: web.Cmds<Abo
             s.page_top = r.top
             return false
         }
+        .Measure(BEFORE_FOCUS, r) => {
+            s.page_top = r.top
+            return false
+        }
+        .Measure(AFTER_FOCUS, r) => {
+            scroll_back(s.page_top, r.top, mut cmds)
+            return false
+        }
         .Measure(ENVELOPE_RECT, r) => {
             s.envelope = r
             return false
@@ -322,27 +331,36 @@ pub fn about_notify(mut s: AboutState, ev: web.HostEvent, mut cmds: web.Cmds<Abo
         }
         .Timeout(MENU_CLOSE) => {
             s.close_menu()
-            cmds.focus_sel("[popovertarget=contact-options]")
+            focus_in_place(mut cmds, "[popovertarget=contact-options]")
         }
         .WindowResize(_) => {
             if s.menu_style.is_empty() { return false }
             s.close_menu()
         }
-        // The runtime shows this label only once the address is on the clipboard.
+        // Once the address is on the clipboard, the runtime replaces this label for a while.
         .Timeout(COPY_CHECK) => {
-            cmds.measure(COPIED_RECT, "#contact-options .copied")
+            cmds.measure(ASK_RECT, "#contact-options .ask")
             return false
         }
-        .Measure(COPIED_RECT, r) => {
-            if s.show_address || s.menu_style.is_empty() || r.width > 0.0 { return false }
+        // Without a width, it was replaced or the menu is closed.
+        .Measure(ASK_RECT, r) => {
+            if s.show_address || r.width == 0.0 { return false }
             s.show_address = true
         }
 
         .Frame(OPEN_FRAME, _) => {
             let .Some(i) = s.open else { return false }
-            cmds.measure(ENLARGED_RECT, ".photo-viewer .photo")
-            cmds.measure(FROM_RECT, print_selector(i))
+            // `sizer` doesn't report a dialog that opens and closes within a frame.
+            cmds.measure(DIALOG_RECT, ".sizer")
+            if !s.reduced {
+                cmds.measure(ENLARGED_RECT, ".photo-viewer .photo")
+                cmds.measure(FROM_RECT, print_selector(i))
+            }
             return false
+        }
+        .Measure(DIALOG_RECT, r) => {
+            if s.open is .None || r.width > 0.0 { return false }
+            s.closed(mut cmds)
         }
         .Measure(ENLARGED_RECT, r) => {
             s.enlarged = r

@@ -37,7 +37,7 @@ education-heading("S", "P", "B", "N")[] education-heading("bad", 2, "")[]]"##
 }
 
 test "projects skip empty arguments and missing bodies" {
-    let input = r##"#custom-title("Projects")[project-heading()[] project-heading("")[] project-heading("A \"Q\", (ok)")    [#test [nested]] project-heading(B)[] project-heading(bad)     [skip] project-heading(no)]"##
+    let input = r##"#custom-title("Projects")[project-heading()[] project-heading("")[] project-heading( "A \"Q\", (ok)" )    [#test [nested]] project-heading(B)[] project-heading(bad)     [skip] project-heading(no)]"##
     assert convert(input) == "# Resume\n\n## Projects\n\n### A \\\"Q\\\", (ok)\ntest [nested]\n\n### B\n\n\n"
 }
 

@@ -75,6 +75,22 @@ pub fn para<M>(mut v: web.View<M>, text: str) {
 /// `command` attribute, which opens the dialog a second time and logs a warning.
 pub fn opens_dialog<M>(mut v: web.View<M>, id: str) { v.attr("data-bw-dialog-open", id) }
 
+pub const BEFORE_FOCUS: u32 = 901
+pub const AFTER_FOCUS: u32 = 902
+
+/// Moves the focus without scrolling the page. The runtime can only focus with scrolling, so
+/// this reports where the page was before and after. See `scroll_back`.
+pub fn focus_in_place<M>(mut cmds: web.Cmds<M>, selector: str) {
+    cmds.measure(BEFORE_FOCUS, "html")
+    cmds.focus_sel(selector)
+    cmds.measure(AFTER_FOCUS, "html")
+}
+
+/// `before` and `after` are the top of the page as `focus_in_place` reported it.
+pub fn scroll_back<M>(before: f64, after: f64, mut cmds: web.Cmds<M>) {
+    if std.f64.abs(after - before) >= 1.0 { cmds.scroll_to_y(std.f64.round(-before).to_i32()) }
+}
+
 pub fn pagination<M>(mut v: web.View<M>, label: str, links: [Link]) {
     v.nav { v =>
         v.class("pagination")

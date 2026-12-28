@@ -50,11 +50,14 @@ test "a late first frame keeps the collection another tab has dealt" {
     let s = desk_new("")
     let cmds = web.Cmds.new<DeskMsg>()
     let _ = desk_notify(mut s, .Storage(SAVED, ""), mut cmds)
+    cmds.clear()
     let _ = desk_notify(mut s, .Frame(SEED_FRAME, web.FrameEvent.parse("12.5")), mut cmds)
+    assert cmds.host.len() == 1 && cmds.host[0].kind == web.CMD_STORAGE_GET
     let saved = "{\"ids\":[141343,371618,986251,986252,986253,986255],\"found\":[1]}"
     let _ = desk_notify(mut s, .Storage(SAVED, saved), mut cmds)
     let .Some(c) = s.stamps else { assert false; return }
     assert c.ids[0] == 141343 && c.found == [1u32]
+    for cmd in cmds.host { assert cmd.kind != web.CMD_STORAGE_SET }
 }
 
 test "About shows every photo and opens none" {

@@ -70,6 +70,8 @@ pub struct Viewer {
 }
 
 priv const LIFT_FRAME: u32 = 101
+/// Like `LIFT_FRAME`, without the motion.
+priv const OPEN_STILL_FRAME: u32 = 111
 priv const STAGE_SIZE: u32 = 102
 priv const PAPER_SIZE: u32 = 103
 priv const STAGE_RECT: u32 = 104
@@ -105,7 +107,7 @@ pub fn Viewer.reach(mut s: Viewer, p: web.PointerEvent) {
 /// Prepares the dialog. The button that sent the click then opens it.
 pub fn Viewer.pick_up<M>(mut s: Viewer, origin: Origin, reduced: bool, mut cmds: web.Cmds<M>) {
     s = Viewer { generation: s.generation, origin: .Some(origin), hover: s.hover }
-    if !reduced { cmds.raf(LIFT_FRAME) }
+    cmds.raf(if reduced { OPEN_STILL_FRAME } else { LIFT_FRAME })
 }
 
 priv fn Viewer.put_back<M>(mut s: Viewer, reduced: bool, mut cmds: web.Cmds<M>) {
@@ -114,7 +116,7 @@ priv fn Viewer.put_back<M>(mut s: Viewer, reduced: bool, mut cmds: web.Cmds<M>) 
     s.motion = .Returning
     if reduced {
         s.closed()
-        cmds.focus_sel(origin.button())
+        focus_in_place(mut cmds, origin.button())
     } else {
         s.spot = ""
         cmds.measure(RETURN_RECT, "${origin.button()} .stamp-print")
@@ -309,13 +311,20 @@ priv fn Viewer.spot_over(s: Viewer, r: web.Rect) -> str {
 pub fn Viewer.notify<M>(mut s: Viewer, ev: web.HostEvent, mut cmds: web.Cmds<M>) -> bool {
     let .Some(origin) = s.origin else { return false }
     match ev {
-        .Frame(LIFT_FRAME, _) => {
-            cmds.measure(STAGE_RECT, ".stage")
-            cmds.measure(PAPER_RECT, ".specimen")
-            cmds.measure(LIFT_RECT, "${origin.button()} .stamp-print")
+        // `sizer` doesn't report a dialog that closes and opens within a frame, so look once here.
+        .Frame(id, _) if id == LIFT_FRAME || id == OPEN_STILL_FRAME => {
+            cmds.measure(STAGE_RECT, ".sizer")
+            cmds.measure(PAPER_RECT, ".sizer span")
+            if id == LIFT_FRAME { cmds.measure(LIFT_RECT, "${origin.button()} .stamp-print") }
             return false
         }
-        .Measure(STAGE_RECT, r) => { s.stage = Point { x: r.width, y: r.height } }
+        .Measure(STAGE_RECT, r) => {
+            if r.width == 0.0 {
+                s.closed()
+                return true
+            }
+            s.stage = Point { x: r.width, y: r.height }
+        }
         .Measure(PAPER_RECT, r) => { s.paper = Point { x: r.width, y: r.height } }
         .Measure(LIFT_RECT, r) => {
             if s.motion is .Returning { return false }
@@ -330,7 +339,7 @@ pub fn Viewer.notify<M>(mut s: Viewer, ev: web.HostEvent, mut cmds: web.Cmds<M>)
         .Timeout(id) if id == LIFTED + s.generation => s.stop_lift(),
         .Timeout(id) if id == RETURNED + s.generation => {
             s.closed()
-            cmds.focus_sel(origin.button())
+            focus_in_place(mut cmds, origin.button())
         }
         .Resize(STAGE_SIZE, size) => {
             // Without a size, the browser itself has closed the dialog, as Back does on Android.

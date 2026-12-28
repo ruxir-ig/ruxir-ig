@@ -40,6 +40,7 @@ pub struct DeskState {
     viewer: Viewer = Viewer {}
     reduced: bool = false
     greeted: bool = false
+    page_top: f64 = 0.0
 }
 
 priv const REDUCED: u32 = 1
@@ -90,7 +91,7 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
             }
             if !s.by_pointer {
                 let face = if to_back { ".back" } else { ".front" }
-                cmds.focus_sel(".deck article:nth-of-type(${card + 1}) $face [data-flip]")
+                focus_in_place(mut cmds, ".deck article:nth-of-type(${card + 1}) $face [data-flip]")
             }
             s.by_pointer = false
         }
@@ -116,7 +117,7 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
             if !s.released_outside { return false }
             s.released_outside = false
             s.album_generation += 1
-            cmds.focus_sel("[data-album-open]")
+            focus_in_place(mut cmds, "[data-album-open]")
         }
         .Viewer(m) => { return s.viewer.on(m, ev, s.reduced, mut cmds) }
     }
@@ -152,6 +153,14 @@ pub fn desk_notify(mut s: DeskState, ev: web.HostEvent, mut cmds: web.Cmds<DeskM
         // Another tab, or the page this one was left for, may have found more stamps.
         .Visibility(true) => {
             cmds.storage_get(SAVED, COLLECTION_KEY)
+            return false
+        }
+        .Measure(BEFORE_FOCUS, r) => {
+            s.page_top = r.top
+            return false
+        }
+        .Measure(AFTER_FOCUS, r) => {
+            scroll_back(s.page_top, r.top, mut cmds)
             return false
         }
         .Timeout(DEALT) => { s.dealt = true }

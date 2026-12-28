@@ -1,0 +1,18 @@
+namespace sakuga
+
+@derive(Copy)
+priv struct Progress {
+    p: f32 = 0.0
+    goal: f32 = 0.0
+    done: f32 = 0.0
+    said: bool = false
+    speed: f32 = 0.0
+    acc: f32 = 0.0
+    seed: u32 = 0
+    lift: [Spring; 5] = [spring(0.0, 70.0, 7.0); 5]
+    size: Spring = spring(0.0, 90.0, 13.0)
+    lag: Spring = spring(0.0, 120.0, 16.0)
+    check: Spring = spring(0.0, 260.0, 13.0)
+    tag: Spring = spring(1.0, 500.0, 13.0)
+    rest: Spring = spring(0.0, 160.0, 14.0)
+}

@@ -31,6 +31,8 @@ fi
 
 quiet pune-wasm blood build pune_wasm.root -o target/pune.wasm --emit cdylib --target wasm32-unknown-unknown --opt z
 quiet sakuga-wasm blood build sakuga_wasm.root -o target/sakuga.wasm --emit cdylib --target wasm32-unknown-unknown --opt z
+quiet resume blood build resume.main -o target/resume
+./target/resume
 quiet builder blood build builder.main -o target/site-build
 
 rm -rf dist

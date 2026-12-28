@@ -1,0 +1,35 @@
+namespace resume
+
+pub fn compile() needs { std.sys.Fs, std.sys.Process }
+    fails { std.sys.IoError, std.json.Bad, std.sys.Nonzero } {
+    let contact = std.sys.Fs.read("src/data/contact.json")?
+    let email = std.json.Cursor.new(contact).field("email")?.as_str()?
+    std.sys.Fs.make_dir_all("public/resume")?
+    // Use Typst's embedded Libertinus even on hosts with a local installation.
+    let cmd = std.sys.command("typst")
+    cmd.args = ["compile", "--ignore-system-fonts", "--input", "email=$email",
+                "resume/main.typ", "public/resume/ruchir-kalokhe.pdf"]
+    let _ = std.sys.Process.run(cmd)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            compile()?
+            0u8
+        } catch {
+            std.sys.Nonzero { output } => {
+                std.sys.Stdio.eprintln("typst compile failed (${output.status}): ${output.stderr}")
+                1u8
+            }
+            std.json.Bad { .. } => {
+                std.sys.Stdio.eprintln("Expected an email string in src/data/contact.json")
+                1u8
+            }
+            e => {
+                std.sys.Stdio.eprintln("Cannot build résumé. Check src/data/contact.json, public/resume and typst on PATH: $e")
+                1u8
+            }
+        }
+    }
+}

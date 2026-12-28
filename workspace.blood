@@ -8,5 +8,6 @@ Workspace {
         "src/sakuga",
         "src/sakuga_wasm",
         "src/builder",
+        "src/resume",
     ]
 }

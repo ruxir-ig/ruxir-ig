@@ -1,0 +1,6 @@
+Package {
+    name: "resume"
+    src: "."
+    entry: "resume.main"
+    caps: [.Fs, .Stdio, .Process]
+}

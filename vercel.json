@@ -1,9 +1,9 @@
 {
-  "buildCommand": "pnpm run build",
+  "buildCommand": "PATH=\"$PWD/target/tools:/usr/lib64/llvm19/bin:$PATH\" ./build.sh",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/resume", "destination": "/resume/ruchir-kalokhe.pdf" }
   ],
-  "framework": "astro",
-  "installCommand": "pnpm install"
+  "framework": null,
+  "installCommand": "./scripts/vercel-install.sh"
 }

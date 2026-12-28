@@ -1,0 +1,189 @@
+/// Builds the whole site into `dist/`. Run from the repository root by `build.sh`,
+/// after the WebAssembly islands are in `target/`.
+namespace builder
+
+priv const BLOOD_WEB_JS: str = ".blood-web/js"
+
+/// `<head>` shared by every page: title in lowercase for the tab, full title for link previews.
+pub fn page_head(site: web_build.Site, route: str, title: str, description: str, theme: str) -> web.Head {
+    let full = if title == pune.NAME { title.clone() } else { "$title — ${pune.NAME}" }
+    let canonical = site.canonical(route)
+    let image = site.canonical("/visuals/ruchir-card.jpg")
+    let alt = "Sunset over a coastal city with a palm tree and a camper in the foreground."
+    let h = web.Head.new(title.lower())
+    h.description = description.clone()
+    h.theme_color = theme.clone()
+    h.canonical = canonical.clone()
+    h.view_transitions = false
+    h.strict_csp = true
+    h.og = web.OgMeta {
+        title: full.clone(), description: description.clone(), site_name: "ruchir.dev", locale: "",
+        url: move canonical, image: image.clone(), image_type: "image/jpeg",
+        image_width: "1024", image_height: "512", image_alt: alt.clone(),
+    }
+    h.twitter = web.TwitterMeta {
+        title: move full, description: description.clone(), image: move image, image_alt: move alt,
+    }
+    h.favicon_png("/favicon.png", "128x128")
+    h.links.push(web.LinkTag { rel: "apple-touch-icon", href: "/favicon.png" })
+    h
+}
+
+/// The stylesheets every page in `pune` starts with.
+priv fn page_css(mut site: web_build.Site, name: str, files: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let paths: Vec<str> = ["src/styles/landing-fonts.css", "src/styles/pune.css"]
+    for f in files { paths.push("src/styles/$f.css") }
+    site.add_css_bundle("$name.css", paths)?
+}
+
+/// The first line of an island's state, then the hashed URL of each file it shows. See `pune.Boot`.
+priv fn boot_text(mut site: web_build.Site, page: str, dir: str, files: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text = page.clone()
+    for f in files {
+        let url = site.add_asset(f, "$dir/$f")?
+        text = "$text\n$f $url"
+    }
+    text
+}
+
+/// The island called `name`, from `target/<name>.wasm`.
+priv fn island(mut site: web_build.Site, name: str, state: str) -> web.IslandSpec needs { std.sys.Fs } fails { std.sys.IoError } {
+    let src = site.add_asset("$name.wasm", "target/$name.wasm")?
+    web.IslandSpec { name: name.clone(), src: move src, trigger: .Load, state: state.clone() }
+}
+
+/// Starts downloading an island with the page, instead of after the runtime has loaded.
+priv fn preload(mut h: web.Head, wasm: str) {
+    h.links.push(web.LinkTag { rel: "preload", href: wasm.clone(), as_attr: "fetch", crossorigin: true })
+}
+
+/// Adds a page of the main site. `wasm` is the URL of its island, or empty.
+priv fn add_page(mut site: web_build.Site, route: str, title: str, description: str, css: str, wasm: str, view: web.View<web.NoMsg>) {
+    let h = page_head(site, route, title, description, "#eee6d3")
+    h.viewport = "width=device-width, initial-scale=1, viewport-fit=cover"
+    h.preload_font("/fonts/landing/fraunces/latin.woff2")
+    h.stylesheet(css)
+    if !wasm.is_empty() { preload(mut h, wasm) }
+    site.add_page(route, web.Document.from_view(move h, view))
+}
+
+priv const DESCRIPTION: str = "Ruchir Kalokhe builds software for machine learning and contributes to open source from Pune, India."
+
+priv fn pune_pages(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sys.IoError } {
+    // The homepage and Projects share everything but their cards.
+    let css = page_css(mut site, "home", ["home", "postcards", "stamps"])?
+    let v = web.View.new<web.NoMsg>()
+    let desk = island(mut site, "desk", "")?
+    v.island_of<web.NoMsg, pune.DeskState, pune.DeskMsg>(desk, pune.desk_new, pune.desk_draw)
+    add_page(mut site, "/", pune.NAME, DESCRIPTION, css, desk.src, v)
+
+    let css = page_css(mut site, "projects", ["projects", "postcards", "stamps"])?
+    let v = web.View.new<web.NoMsg>()
+    let desk = island(mut site, "desk", "projects")?
+    v.island_of<web.NoMsg, pune.DeskState, pune.DeskMsg>(desk, pune.desk_new, pune.desk_draw)
+    add_page(mut site, "/projects/", "Projects", DESCRIPTION, css, desk.src, v)
+
+    let pictures: Vec<str> = []
+    for i in 0..pune.PRINT_COUNT {
+        let name = pune.print_at(i).name
+        pictures.push("$name.webp")
+        pictures.push("$name-560.webp")
+    }
+    pictures.push("gdg.webp")
+    let photos = boot_text(mut site, "about", "src/assets/photos", pictures)?
+    let portrait = site.add_asset("ruchir.webp", "src/assets/ruchir.webp")?
+    let css = page_css(mut site, "about", ["about", "photos", "social"])?
+    let v = web.View.new<web.NoMsg>()
+    let about = island(mut site, "about", "$photos\nruchir.webp $portrait")?
+    v.island_of<web.NoMsg, pune.AboutState, pune.AboutMsg>(about, pune.about_new, pune.about_draw)
+    add_page(mut site, "/about/", "About", DESCRIPTION, css, about.src, v)
+
+    let css = page_css(mut site, "study", ["study", "figure"])?
+    let studies = pune.studies()
+    for i in 0..studies.len() {
+        let study = studies[i]
+        let pictures: Vec<str> = if study.id == "sar" {
+            [
+                "optical-760.webp", "optical-800.avif", "optical-1200.avif", "optical-1600.avif",
+                "radar-760.webp", "radar-800.avif", "radar-1200.avif", "radar-1600.avif",
+            ]
+        } else {
+            []
+        }
+        let boot = boot_text(mut site, study.id, "src/assets/terrain", pictures)?
+        let figure = island(mut site, "study", boot)?
+        let next = studies[(i + 1) % studies.len()]
+        add_page(mut site, study.path(), study.title, DESCRIPTION, css, figure.src, pune.study_page(study, next, figure))
+    }
+
+    let css = page_css(mut site, "archive", ["archive"])?
+    add_page(
+        mut site, "/projects/all/", "All projects",
+        "Projects by Ruchir Kalokhe, from machine learning experiments to tools for teams.",
+        css, "", pune.archive_page(),
+    )
+    let css = page_css(mut site, "work", ["work"])?
+    add_page(mut site, "/work/", "Work", DESCRIPTION, css, "", pune.work_page())
+    let css = page_css(mut site, "blog", ["blog"])?
+    add_page(mut site, "/blog/", "Blog", "Notes from Ruchir Kalokhe.", css, "", pune.blog_page())
+    let css = page_css(mut site, "post", ["post"])?
+    for post in pune.posts() {
+        add_page(mut site, "/blog/${post.slug}/", post.title, post.excerpt, css, "", pune.post_page(post))
+    }
+}
+
+/// Sends an address that has been shared before to the résumé.
+priv fn resume_check_page(mut site: web_build.Site) {
+    let to = pune.RESUME
+    site.add_raw("resume-check/index.html", "<!doctype html><title>Redirecting to: $to</title><meta http-equiv=\"refresh\" content=\"0;url=$to\"><meta name=\"robots\" content=\"noindex\"><link rel=\"canonical\" href=\"${site.canonical(to)}\"><body><a href=\"$to\">Redirecting from <code>/resume-check/</code> to <code>$to</code></a></body>")
+}
+
+priv fn sakuga_page(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let route = "/sakuga/"
+    let css = site.add_css_bundle("sakuga.css", [
+        "src/styles/fonts.css", "src/styles/tokens.css", "src/styles/typography.css",
+        "src/styles/sakuga.css", "src/styles/sakuga-controls.css",
+    ])?
+    let canvas = site.add_asset("blood-canvas2d.js", "$BLOOD_WEB_JS/blood-canvas2d.min.js")?
+    let v = web.View.new<web.NoMsg>()
+    let lab = island(mut site, "lab", "")?
+    v.island_of<web.NoMsg, sakuga.LabState, sakuga.LabMsg>(lab, sakuga.lab_new, sakuga.lab_draw)
+    let h = page_head(site, route, "Motion Lab",
+        "Twelve ordinary controls that react like anime. A playground for the Sakuga VFX controls.",
+        "#141a28")
+    h.preload_font("/fonts/instrument-serif/normal.woff2")
+    h.stylesheet(css)
+    preload(mut h, lab.src)
+    h.module_script(canvas)
+    site.add_page(route, web.Document.from_view(move h, v))
+}
+
+priv fn build_site() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let site = web_build.Site.new("dist")
+    site.origin = "https://www.ruchir.dev"
+    site.public_dir = "public"
+    site.runtime_file = "$BLOOD_WEB_JS/blood-dom.min.js"
+    site.emit_sitemap = false
+    site.emit_robots = false
+    site.emit_cf_headers = false
+    site.emit_manifest = false
+    pune_pages(mut site)?
+    resume_check_page(mut site)
+    sakuga_page(mut site)?
+    let report = site.build()?
+    std.sys.Stdio.write_out(report.format_table())?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            build_site()?
+            0u8
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("site build failed: $e")
+                1u8
+            }
+        }
+    }
+}

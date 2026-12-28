@@ -1,0 +1,87 @@
+namespace pune
+
+priv fn opened() -> Viewer {
+    let s = Viewer {}
+    let cmds = web.Cmds.new<DeskMsg>()
+    s.pick_up(Origin { position: 1, in_album: false }, true, mut cmds)
+    s.stage = Point { x: 1000.0, y: 800.0 }
+    s.paper = Point { x: 400.0, y: 500.0 }
+    s
+}
+
+priv fn pointer(x: f64, y: f64, buttons: u32) -> web.Event {
+    web.Event { kind: 0, value: "0,0,$x,$y,0,0,1,$buttons,0" }
+}
+
+priv fn key(name: str) -> web.Event { web.Event { kind: 0, value: "$name\t\t0\t0\t0" } }
+
+priv fn send(mut s: Viewer, msg: ViewerMsg, ev: web.Event) {
+    let cmds = web.Cmds.new<DeskMsg>()
+    let _ = s.on(msg, ev, true, mut cmds)
+}
+
+test "zoom stays between 1 and 5 and centers again at 1" {
+    let s = opened()
+    send(mut s, .Move, pointer(900.0, 100.0, 0))
+    for _ in 0..20u32 { send(mut s, .Wheel, web.Event { kind: 0, value: "0,-300,0,0" }) }
+    assert s.scale == MAX_SCALE
+    assert s.x != 0.0
+    for _ in 0..20u32 { send(mut s, .Key, key("-")) }
+    assert s.scale == 1.0 && s.x == 0.0 && s.y == 0.0
+}
+
+test "a zoomed stamp can't leave the stage" {
+    let s = opened()
+    send(mut s, .PaperDown, pointer(500.0, 400.0, 1))
+    send(mut s, .Up, pointer(500.0, 400.0, 0))
+    send(mut s, .PaperDown, pointer(500.0, 400.0, 1))
+    send(mut s, .Move, pointer(9000.0, -9000.0, 1))
+    assert s.x == 0.0
+    assert s.y == -162.5
+}
+
+test "dragging tilts up to the limit" {
+    let s = opened()
+    send(mut s, .PaperDown, pointer(500.0, 400.0, 1))
+    send(mut s, .Move, pointer(9000.0, 9000.0, 1))
+    assert s.ry == MAX_TILT && s.rx == -MAX_TILT
+}
+
+test "a tap on the stamp zooms and a tap beside it closes" {
+    let s = opened()
+    send(mut s, .PaperDown, pointer(500.0, 400.0, 1))
+    send(mut s, .Up, pointer(502.0, 401.0, 0))
+    assert s.scale == 2.25
+    send(mut s, .Down, pointer(20.0, 20.0, 1))
+    send(mut s, .Up, pointer(20.0, 20.0, 0))
+    assert s.origin is .None
+    assert s.generation == 1
+}
+
+test "a drag is not a tap" {
+    let s = opened()
+    send(mut s, .Down, pointer(20.0, 20.0, 1))
+    send(mut s, .Move, pointer(60.0, 20.0, 1))
+    send(mut s, .Up, pointer(60.0, 20.0, 0))
+    assert s.origin is .Some(_)
+    assert s.ry > 7.5
+}
+
+test "the right mouse button does nothing" {
+    let s = opened()
+    send(mut s, .Down, pointer(20.0, 20.0, 2))
+    send(mut s, .Up, pointer(20.0, 20.0, 0))
+    assert s.origin is .Some(_)
+}
+
+test "keys tilt, flip and put back" {
+    let s = opened()
+    send(mut s, .Key, key("ArrowRight"))
+    assert s.ry > 5.0
+    send(mut s, .Key, key("f"))
+    assert s.reversed && s.ry == 0.0
+    send(mut s, .Key, key("q"))
+    assert s.reversed
+    send(mut s, .Key, key("Escape"))
+    assert s.origin is .None
+}

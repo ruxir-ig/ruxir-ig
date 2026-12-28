@@ -1,0 +1,43 @@
+/* The interactive figure in a case study. The page sets --position to the slider. */
+.study-figure {container-type:inline-size; --green:#20554c; --red:#ad421e; color:var(--ink)}
+.study-figure {
+  .print,.comparison {aspect-ratio:1.85;position:relative}
+  .print {display:flex; flex-direction:column;justify-content:center; padding-inline:9%;background:#fff9ea url('/visuals/paper-grain.svg');background-blend-mode:soft-light;}
+  .audit {gap:5cqw}
+  .tally {display:flex;align-items:center;gap:3cqw}
+  .tally b {font:620 14cqw/.85 Fraunces,serif;letter-spacing:-.06em;color:var(--red)}
+  &.ranked .tally b {color:var(--green)}
+  .tally span {font-size:clamp(.9rem,3cqw,1.28rem);line-height:1.2;text-align:left}
+  .tally em {font-style:normal;font-weight:650}
+  .dots {display:grid;grid-template-columns:repeat(20,1fr);gap:1.2cqw;justify-items:center}
+  i {width:2.4cqw; aspect-ratio:1;border-radius:50%;background:var(--green)}
+  .edited {transition:scale .28s var(--ease-out),background .2s;transition-delay:calc(var(--i) * 10ms)}
+  &:not(.ranked) .edited {background:var(--red);scale:1.18; border: .39cqw solid #fbe2be; outline:.15cqw solid var(--red)}
+  .options {display:flex; justify-content:center; gap:1.25rem; color:var(--ink)}
+  button {padding:.4rem 0; min-height:44px; font-size:1rem;}
+  button[aria-pressed=true] {font-weight:700;color:var(--rust); text-decoration:underline;text-underline-offset:.28em;}
+  .timeline {background-color:#e0e9d8; color:#173e37; gap:1cqw}
+  .answer {display:grid;gap:1cqw;margin-bottom:4cqw}
+  .answer span,.dates,.label {font:550 clamp(.86rem,2.5cqw,1.05rem)/1.3 'Sometype Mono',monospace}
+  .answer strong {font:600 8cqw/1.05 Fraunces,serif;letter-spacing:-.04em}
+  .track {position:relative}
+  .eras {display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  .eras span {background:#20554c;color:#fff8e9;font-weight:600;font-size:clamp(.82rem,3cqw,1.16rem);line-height:8cqw;text-align:center;transition:background .16s}
+  &.later .eras span:first-child, &:not(.later) .eras span:last-child {background:#9cb9a9;color:#173e37}
+  .ticks {height:2cqw;background:repeating-linear-gradient(to right,#20554c88 0 1px,transparent 1px 2.5%)}
+  .dates {padding-top:1.5cqw;display:flex; justify-content:space-between}
+  .needle,.divider {position:absolute;left:var(--position);width:2px;translate:-50% 0;top:-2cqw;bottom:0;background:#9e3514;box-shadow:0 0 0 1px #fff8}
+  .needle {top:8cqw;bottom:-1cqw}
+  .needle::before {content:'';position:absolute;top:0;left:50%;translate:-50% -50%;width:max(2cqw,12px);aspect-ratio:1;border-radius:50%;background:#9e3514;box-shadow:0 0 0 2px #fff7e6}
+  input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y;}
+  .track input {height:145%}
+  .track:has(:focus-visible),.comparison:has(:focus-visible){outline:3px solid var(--rust);outline-offset:5px}
+  .comparison {overflow:hidden;aspect-ratio:2500/1733}
+  img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:center/cover}
+  picture+picture img {clip-path:inset(0 calc(100% - var(--position)) 0 0)}
+  .divider {top:0;background:#fff9ec;display:grid;align-items:center;justify-content:center;}
+  .divider span {display:grid;place-items:center;background:#fff9ec;color:var(--ink);width:2.45rem;height:2.45rem;border-radius:50%;box-shadow:0 2px 7px #23180844;font:1.4rem system-ui}
+  .label {position:absolute;bottom:.7rem;left:.7rem;background:#241c14cf;color:white;padding:.15rem .45rem}
+  .label+.label {left:auto;right:.7rem}
+  figcaption {text-align:center; font-size:.92rem; color:#655645; margin-top:.8rem; text-wrap:balance}
+}

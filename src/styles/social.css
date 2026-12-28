@@ -1,0 +1,25 @@
+/* Links to elsewhere, and the menu under the envelope. */
+#contact-options {inset:auto; margin:0; position:absolute; border:1px solid #69451d32;background:#fff9ed;color:var(--ink);padding:.35rem;box-shadow:0 6px 24px #3b231528,0 1px 3px #3b231522;border-radius:.6rem;font:550 .95rem 'Mona Sans',sans-serif}
+#contact-options:popover-open {display:flex; gap:.2rem;}
+#contact-options :is(a,button) {padding:.7rem 1rem; border-radius:.35rem; font-weight:600; white-space:nowrap; text-align:center;}
+#contact-options button {min-width:7.4rem;}
+#contact-options :is(a,button):is(:hover,:focus-visible) {background:#efe5d2;}
+.pune .social {gap:clamp(.1rem,.7vw,.6rem);}
+.social :is(a,button) {display:grid; place-items:center; width:2.75rem; height:2.75rem; padding:0; position:relative;}
+.social svg {width:1.35rem; height:1.35rem;}
+.social :is(a,button)::after {
+  content:attr(aria-label); position:absolute; top:88%; left:50%; translate:-50% -3px; opacity:0; pointer-events:none;
+  font:600 1.25rem/1 Caveat,cursive; color:var(--rust); transition:opacity .15s,translate .2s var(--ease-out);
+}
+.social :is(a,button):is(:hover,:focus-visible) {color:var(--rust);}
+.social :is(a,button):is(:hover,:focus-visible)::after {opacity:1; translate:-50% 0;}
+.social:has(+ :popover-open) button::after {opacity:0;}
+@media(width<25rem) {
+  .pune .social {gap:0;}
+  .social :is(a,button) {width:2.2rem;}
+  .social svg {width:1.2rem; height:1.2rem;}
+}
+/* The runtime marks the button once the address is on the clipboard. */
+.copied, [data-copied] .ask {display:none}
+[data-copied] .copied {display:inline}
+.address {user-select:all}

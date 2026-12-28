@@ -1,0 +1,157 @@
+namespace site_check
+
+priv const ROUTES: [str; 11] = [
+    "", "projects/", "projects/all/", "work/", "about/",
+    "projects/candis/", "projects/hydrous/", "projects/sar/", "blog/", "blog/hello-world/", "sakuga/",
+]
+
+priv fn has_href(page: [Tag], url: str) -> bool {
+    for tag in page {
+        if tag.name == "a" && attr(tag, "href") == url { return true }
+    }
+    false
+}
+
+priv fn sharing(route: str, page: [Tag], html: str, mut errors: Vec<str>) {
+    let url = "$ORIGIN/$route"
+    let canonical = false
+    let og = false
+    for tag in page {
+        if tag.name == "link" && attr(tag, "rel") == "canonical" && attr(tag, "href") == url {
+            canonical = true
+        }
+        if tag.name == "meta" && attr(tag, "property") == "og:url" && attr(tag, "content") == url {
+            og = true
+        }
+    }
+    if !canonical { errors.push("/$route: expected canonical $url") }
+    if !og { errors.push("/$route: expected og:url $url") }
+    for forbidden in ["noindex", "challenges.cloudflare.com", "/api/contact"] {
+        if html.contains(forbidden) { errors.push("/$route: found $forbidden") }
+    }
+}
+
+priv fn contacts(route: str, page: [Tag], email: str, mut errors: Vec<str>) {
+    let mail = "mailto:$email"
+    if route == "" && !has_href(page, mail) { errors.push("/: missing email link") }
+    let labels = Vec.new<str>()
+    let twitter = false
+    let copy = false
+    let link = false
+    for i in 0..page.len() {
+        let tag = page[i]
+        let social = has_class(tag, "social")
+        let menu = attr(tag, "id") == "contact-options"
+        if !social && !menu { continue }
+        if route != "about/" {
+            errors.push("/$route: social links and contact options belong on About only")
+            return
+        }
+        let body = children(page, i)
+        if social && tag.name == "nav" {
+            twitter = has_href(body, "https://x.com/ruchirkalokhe")
+            for item in body {
+                if !item.closing && (item.name == "a" || item.name == "button") && item.attrs.contains("aria-label") {
+                    labels.push(attr(item, "aria-label"))
+                }
+            }
+        }
+        if menu && tag.name == "div" {
+            link = has_href(body, mail)
+            for item in body {
+                if attr(item, "data-bw-copy") == email { copy = true }
+            }
+        }
+    }
+    if route != "about/" { return }
+    let expected: Vec<str> = ["GitHub", "Twitter", "LinkedIn", "Résumé", "Email"]
+    if labels != expected { errors.push("/about/: expected social labels $expected, got $labels") }
+    if !twitter { errors.push("/about/: incorrect Twitter link") }
+    if !link { errors.push("/about/: missing mailto in contact-options") }
+    if !copy { errors.push("/about/: missing copy address in contact-options") }
+    if !has_href(page, PDF) { errors.push("/about/: missing $PDF link") }
+}
+
+priv fn cards(page: [Tag]) -> Vec<str> {
+    let links = Vec.new<str>()
+    for i in 0..page.len() {
+        if page[i].name != "section" || !has_class(page[i], "spread") { continue }
+        let spread = children(page, i)
+        for j in 1..spread.len() {
+            if has_class(spread[j - 1], "front") && spread[j].name == "a" {
+                links.push(attr(spread[j], "href"))
+            }
+        }
+    }
+    links
+}
+
+priv fn navigation(route: str, page: [Tag], html: str, mut errors: Vec<str>) {
+    let projects: Vec<str> = ["/projects/candis/", "/projects/hydrous/", "/projects/sar/"]
+    if route == "" || route == "projects/" {
+        let expected: Vec<str> = if route == "" { ["/projects/", "/work/", "/about/"] } else { projects.clone() }
+        let actual = cards(page)
+        if actual != expected { errors.push("/$route: expected postcards $expected, got $actual") }
+    }
+    let target = match route {
+        "" => "/blog/",
+        "blog/" => "/blog/hello-world/",
+        "projects/" => "/projects/all/",
+        _ => "",
+    }
+    if !target.is_empty() && !has_href(page, target) { errors.push("/$route: missing link to $target") }
+    if route == "projects/all/" {
+        for name in ["AI-assisted software repair", "Auscult", "Roomfold", "Company matching", "DealFlow360"] {
+            if !html.contains(name) { errors.push("/$route: missing $name") }
+        }
+        for path in projects {
+            if !has_href(page, path) { errors.push("/$route: missing link to $path") }
+        }
+    }
+}
+
+priv fn redirects(page: [Tag]) -> bool {
+    for tag in page {
+        if tag.name == "meta" && attr(tag, "http-equiv").lower() == "refresh" {
+            let parts = attr(tag, "content").split(";")
+            if parts.len() == 2 && parts[1].trim() == "url=$PDF" { return true }
+        }
+    }
+    false
+}
+
+priv fn rewrite(config: str) -> bool {
+    let data = std.json.Value.parse(config) ?? return false
+    let rules = data.get("rewrites") ?? return false
+    for i in 0..rules.len() {
+        let .Some(rule) = rules.at_view(i) else { continue }
+        let source = rule.get("source") ?? continue
+        if source.as_str() is .Some("/resume") {
+            let dest = rule.get("destination") ?? return false
+            return dest.as_str() == .Some(PDF)
+        }
+    }
+    false
+}
+
+priv fn private_phone(s: str) -> bool {
+    if s.contains("tel:") { return true }
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from("+91", pos) ?? break
+        pos = start + 3
+        if pos < s.len() && (s.byte(pos) == ' ' || s.byte(pos) == '-') { pos += 1 }
+        if pos < s.len() && std.text.is_ascii_digit(s.byte(pos)) { return true }
+    }
+    false
+}
+
+priv fn has_text(bytes: [u8], text: str) -> bool {
+    for start in 0..bytes.len() {
+        if start + text.len() > bytes.len() { return false }
+        let same = true
+        for i in 0..text.len() { if bytes[start + i] != text.byte(i) { same = false; break } }
+        if same { return true }
+    }
+    false
+}

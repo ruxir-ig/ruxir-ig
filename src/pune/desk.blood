@@ -1,0 +1,453 @@
+/// The island on the homepage and the Projects page: postcards to turn over, the album that
+/// collects their stamps, and the viewer to look at one.
+namespace pune
+
+@derive(Copy, Eq, Show)
+pub enum DeskMsg {
+    /// Turn a card: its place on the page, and whether to show the back.
+    Turn(u32, bool)
+    /// A press on a turn button, and whether it came from a pointer.
+    TurnPress(bool)
+    Focus(u32)
+    Inspect(Origin)
+    /// A pointer went down on a stamp.
+    Reach
+    AlbumRelease
+    AlbumClick
+    Viewer(ViewerMsg)
+}
+
+pub struct DeskState {
+    /// Empty on the homepage.
+    pub page: str
+    /// `.None` until local storage has answered.
+    pub stamps: Option<Collection> = .None
+    /// For dealing the first collection. `.None` until the first frame.
+    seed: Option<u64> = .None
+    turned: [bool; 3] = [false, false, false]
+    /// Cards that skip the rest of the deal because they got the focus.
+    placed: [bool; 3] = [false, false, false]
+    dealt: bool = false
+    /// The next click on a turn button comes from a pointer, so it shouldn't move the focus.
+    by_pointer: bool = false
+    /// Part of the album's key, as in `Viewer`.
+    album_generation: u32 = 0
+    released_outside: bool = false
+    /// Postcards turned over whose stamps aren't in the collection yet.
+    finding: Vec<u32> = []
+    /// Stamps found during this visit.
+    pops: u32 = 0
+    viewer: Viewer = Viewer {}
+    reduced: bool = false
+    greeted: bool = false
+    page_top: f64 = 0.0
+}
+
+priv const REDUCED: u32 = 1
+priv const SAVED: u32 = 2
+priv const SEED_FRAME: u32 = 3
+priv const TAB: u32 = 4
+priv const DEALT: u32 = 5
+priv const GREETED: u32 = 6
+
+pub fn desk_new(boot: str) -> DeskState { DeskState { page: Boot.parse(boot).page.clone() } }
+
+pub fn desk_init(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
+    cmds.match_media(REDUCED, "(prefers-reduced-motion: reduce)")
+    cmds.storage_get(SAVED, COLLECTION_KEY)
+    cmds.subscribe(TAB, "visibility")
+    cmds.timeout(DEALT, 1400)
+    s.viewer.watch(mut cmds)
+}
+
+/// Position in `postcards()` of the page's first card.
+priv fn DeskState.first(s: DeskState) -> u32 { if s.page.is_empty() { 0 } else { 3 } }
+
+/// Adds the stamps of the postcards that were just turned over.
+priv fn DeskState.collect(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
+    let .Some(known) = s.stamps else { return }
+    let c = known.clone()
+    let is_new = false
+    for position in s.finding { if c.find(position) { is_new = true } }
+    s.finding.clear()
+    if !is_new { return }
+    s.stamps = .Some(c)
+    s.pops += 1
+    s.save(mut cmds)
+}
+
+priv fn DeskState.save(s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
+    if s.stamps is .Some(c) { cmds.storage_set(COLLECTION_KEY, c.json()) }
+}
+
+pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web.Cmds<DeskMsg>) -> bool {
+    match msg {
+        .Turn(card, to_back) => {
+            s.turned[card.to_u64()] = to_back
+            // Another window may have saved more finds, so read them again before adding one.
+            if to_back {
+                s.finding.push(s.first() + card)
+                cmds.storage_get(SAVED, COLLECTION_KEY)
+            }
+            if !s.by_pointer {
+                let face = if to_back { ".back" } else { ".front" }
+                focus_in_place(mut cmds, ".deck article:nth-of-type(${card + 1}) $face [data-flip]")
+            }
+            s.by_pointer = false
+        }
+        .TurnPress(by_pointer) => {
+            s.by_pointer = by_pointer
+            return false
+        }
+        .Focus(card) => {
+            if s.placed[card.to_u64()] { return false }
+            s.placed[card.to_u64()] = true
+        }
+        .Inspect(origin) => s.viewer.pick_up(origin, s.reduced, mut cmds),
+        .Reach => {
+            s.viewer.reach(web.PointerEvent.parse(ev.value))
+            return false
+        }
+        .AlbumRelease => {
+            let p = web.PointerEvent.parse(ev.value)
+            s.released_outside = p.x < 0.0 || p.y < 0.0 || p.x > p.width || p.y > p.height
+            return false
+        }
+        .AlbumClick => {
+            if !s.released_outside { return false }
+            s.released_outside = false
+            s.album_generation += 1
+            focus_in_place(mut cmds, "[data-album-open]")
+        }
+        .Viewer(m) => { return s.viewer.on(m, ev, s.reduced, mut cmds) }
+    }
+    true
+}
+
+pub fn desk_notify(mut s: DeskState, ev: web.HostEvent, mut cmds: web.Cmds<DeskMsg>) -> bool {
+    match ev {
+        .Media(REDUCED, matches) => {
+            s.reduced = matches
+            // Without motion, the greeting doesn't fade out in CSS. It just goes away after a while.
+            if matches && s.page.is_empty() { cmds.timeout(GREETED, 3700) }
+        }
+        .Storage(SAVED, json) => {
+            if Collection.parse(json) is .Some(c) { s.stamps = .Some(c) }
+            if s.stamps is .None {
+                let .Some(seed) = s.seed else {
+                    cmds.raf(SEED_FRAME)
+                    return false
+                }
+                s.stamps = .Some(Collection.deal(seed))
+                s.save(mut cmds)
+            }
+            s.collect(mut cmds)
+        }
+        // The time of the first frame is the only thing here that differs between visits. In a
+        // background tab that frame can come late, so check first if another tab has dealt.
+        .Frame(SEED_FRAME, frame) => {
+            s.seed = .Some((frame.now_ms * 1000.0).to_u64())
+            cmds.storage_get(SAVED, COLLECTION_KEY)
+            return false
+        }
+        // Another tab, or the page this one was left for, may have found more stamps.
+        .Visibility(true) => {
+            cmds.storage_get(SAVED, COLLECTION_KEY)
+            return false
+        }
+        .Measure(BEFORE_FOCUS, r) => {
+            s.page_top = r.top
+            return false
+        }
+        .Measure(AFTER_FOCUS, r) => {
+            scroll_back(s.page_top, r.top, mut cmds)
+            return false
+        }
+        .Timeout(DEALT) => { s.dealt = true }
+        .Timeout(GREETED) => { s.greeted = true }
+        _ => { return s.viewer.notify(ev, mut cmds) }
+    }
+    true
+}
+
+/// The stamp for a postcard, as a position in `STAMPS`.
+priv fn DeskState.stamp(s: DeskState, position: u32) -> Option<u64> {
+    let .Some(c) = s.stamps else { return .None }
+    stamp_index(c.ids[position.to_u64()])
+}
+
+priv fn DeskState.is_lifted(s: DeskState, from: Origin) -> bool {
+    s.viewer.origin is .Some(o) && o == from
+}
+
+pub fn desk_draw(s: DeskState, mut v: web.View<DeskMsg>) {
+    frame(mut v, s.page, { v => album_cover(s, mut v) }) { v =>
+        if s.page.is_empty() {
+            intro(s.greeted, mut v)
+            deck(s, "Postcards from Pune", mut v)
+        } else {
+            v.div { v =>
+                v.class("projects")
+                v.h1 { v => v.text("Projects") }
+                deck(s, "Project postcards", mut v)
+                v.div { v =>
+                    v.class("all")
+                    link(mut v, "/projects/all/", "All projects →")
+                }
+                pagination(mut v, "More pages", [
+                    Link { label: "← All postcards", href: "/" },
+                    Link { label: "Work →", href: "/work/" },
+                ])
+            }
+        }
+    }
+    album(s, mut v)
+    let lifted: Option<u64> = if s.viewer.origin is .Some(o) { s.stamp(o.position) } else { .None }
+    s.viewer.draw(lifted, mut v)
+    sizer(mut v, if lifted is .Some(i) { STAMPS[i].ratio } else { "1" })
+}
+
+/// The two latest finds, which open the album.
+priv fn album_cover(s: DeskState, mut v: web.View<DeskMsg>) {
+    let found: Vec<u32> = if s.stamps is .Some(c) { c.found.clone() } else { [] }
+    let latest = found.slice(std.num.max(found.len(), 2) - 2, found.len())
+    v.button { v =>
+        v.class(if s.pops == 0 { "album" } else if s.pops % 2 == 0 { "album pop-even" } else { "album pop-odd" })
+        v.type_attr("button")
+        v.data("album-open", "")
+        opens_dialog(mut v, "album")
+        v.aria_label("Open the stamp album")
+        v.title_attr("Stamp album")
+        v.hidden(latest.is_empty())
+        for i in 0..2u64 {
+            v.span { v =>
+                v.data("cover", "")
+                if i < latest.len() {
+                    if s.stamp(latest[i]) is .Some(stamp) { stamp_print(mut v, stamp, false) }
+                } else if !latest.is_empty() {
+                    v.hidden(true)
+                }
+            }
+        }
+    }
+}
+
+priv fn deck(s: DeskState, label: str, mut v: web.View<DeskMsg>) {
+    let cards = postcards()
+    v.section { v =>
+        v.class("spread")
+        v.aria_label(label)
+        v.div { v =>
+            v.class("deck")
+            for i in 0..3u32 {
+                let position = s.first() + i
+                postcard(s, cards[position.to_u64()], i, position, mut v)
+            }
+            // The browser restores this checkbox on Back, and CSS then skips the deal. So the page
+            // may not touch it before the deal is over.
+            v.input { v =>
+                v.class("seen")
+                v.type_attr("checkbox")
+                v.aria_hidden()
+                if s.dealt { v.checked_prop(true) }
+            }
+        }
+    }
+}
+
+priv fn turn_button(card: u32, to_back: bool, label: str, mut v: web.View<DeskMsg>) {
+    v.button { v =>
+        v.type_attr("button")
+        v.data("flip", "")
+        v.aria_label(label)
+        v.on_pointer_down(.TurnPress(true))
+        v.on_keydown(.TurnPress(false))
+        v.on_click(.Turn(card, to_back))
+        v.text(if to_back { "↶" } else { "↷" })
+    }
+}
+
+priv fn postcard(s: DeskState, card: Postcard, place: u32, position: u32, mut v: web.View<DeskMsg>) {
+    let turned = s.turned[place.to_u64()]
+    v.article { v =>
+        if s.placed[place.to_u64()] { v.class("placed") }
+        v.on_focus(.Focus(place))
+        v.div { v =>
+            v.class("front face")
+            v.bool_attr("inert", turned)
+            v.a(card.path) { v =>
+                if card.art.len() == 1 {
+                    v.span { v => v.class("picture"); v.style_attr(art(card.art[0])) }
+                } else {
+                    v.span { v =>
+                        v.class("split")
+                        for a in card.art {
+                            v.span { v =>
+                                v.class("picture")
+                                v.style_attr(art(a))
+                                v.data("art", a.name())
+                            }
+                        }
+                    }
+                }
+                v.strong { v => v.text(card.title) }
+            }
+            turn_button(place, true, "Read the note on ${card.title}", mut v)
+        }
+        v.div { v =>
+            v.class("back face")
+            v.bool_attr("inert", !turned)
+            postage(s, position, mut v)
+            para(mut v, card.note)
+            link(mut v, card.path, card.title)
+            turn_button(place, false, "Show ${card.title} illustration", mut v)
+        }
+    }
+}
+
+/// The button around a stamp that opens the viewer.
+priv fn inspect_button(mut v: web.View<DeskMsg>, from: Origin) {
+    v.type_attr("button")
+    v.data("stamp", "${from.position}")
+    v.aria("haspopup", "dialog")
+    opens_dialog(mut v, "viewer")
+    v.on_pointer_down(.Reach)
+    v.on_click(.Inspect(from))
+}
+
+priv fn postage(s: DeskState, position: u32, mut v: web.View<DeskMsg>) {
+    let from = Origin { position, in_album: false }
+    let stamp = s.stamp(position)
+    v.button { v =>
+        v.class("postage")
+        inspect_button(mut v, from)
+        v.aria_label(match stamp {
+            .Some(i) => "Inspect ${STAMPS[i].name}, India ${STAMPS[i].year}",
+            .None => "Inspect stamp",
+        })
+        v.hidden(stamp is .None)
+        v.span { v =>
+            v.data("print", "")
+            if stamp is .Some(i) { stamp_print(mut v, i, s.is_lifted(from)) }
+        }
+        v.svg("0 0 175 100") { v =>
+            v.aria_hidden()
+            ring(mut v, "46")
+            ring(mut v, "41")
+            v.svg_path("M7 38h86M7 62h86M98 34q17-9 37 0t39 0M98 45q17-9 37 0t39 0M98 56q17-9 37 0t39 0M98 67q17-9 37 0t39 0")
+            postmark(mut v, "31", "PUNE")
+            postmark(mut v, "55", "411 001")
+            postmark(mut v, "78", "INDIA")
+        }
+    }
+}
+
+priv fn ring(mut v: web.View<DeskMsg>, radius: str) {
+    v.svg_circle { v => v.attr("cx", "50"); v.attr("cy", "50"); v.attr("r", radius) }
+}
+
+priv fn postmark(mut v: web.View<DeskMsg>, y: str, line: str) {
+    v.svg_text { v => v.attr("x", "50"); v.attr("y", y); v.text(line) }
+}
+
+priv fn album(s: DeskState, mut v: web.View<DeskMsg>) {
+    let cards = postcards()
+    v.dialog { v =>
+        v.key("album-${s.album_generation}")
+        v.id("album")
+        v.class("album-book")
+        v.aria("labelledby", "book-title")
+        v.on_pointer_up(.AlbumRelease)
+        v.on_click(.AlbumClick)
+        v.form { v =>
+            v.attr("method", "dialog")
+            v.button { v => v.aria_label("Close stamp album"); v.text("×") }
+        }
+        v.h2 { v => v.id("book-title"); v.text("Album of stamps") }
+        v.div { v =>
+            v.class("mounts")
+            for i in 0..cards.len() { mount(s, i.to_u32(), cards[i].title, mut v) }
+        }
+    }
+}
+
+/// A place in the album: the stamp once it is found, a locked shape of it before.
+priv fn mount(s: DeskState, position: u32, card: str, mut v: web.View<DeskMsg>) {
+    let from = Origin { position, in_album: true }
+    let stamp = s.stamp(position)
+    let found = s.stamps is .Some(c) && c.found.contains(position)
+    v.button { v =>
+        inspect_button(mut v, from)
+        if stamp is .Some(i) { v.style_attr("--ratio:${STAMPS[i].ratio}") }
+        if found && stamp is .Some(i) {
+            v.aria_label("Inspect ${STAMPS[i].name}, India ${STAMPS[i].year}")
+            v.span { v =>
+                v.data("print", "")
+                stamp_print(mut v, i, s.is_lifted(from))
+            }
+            v.small { v => v.text("${STAMPS[i].name}\u{a0}·\u{a0}${STAMPS[i].year}") }
+        } else {
+            v.disabled(true)
+            v.aria_label("Locked stamp. Flip the $card postcard to unlock it.")
+            v.title_attr("Flip the $card postcard to unlock")
+            v.span { v =>
+                v.data("print", "")
+                v.span { v =>
+                    v.class("stamp-print locked")
+                    v.svg("0 0 24 24") { v =>
+                        v.aria_hidden()
+                        v.svg_rect { v =>
+                            v.attr("x", "4.5")
+                            v.attr("y", "10.5")
+                            v.attr("width", "15")
+                            v.attr("height", "10.5")
+                            v.attr("rx", "2")
+                        }
+                        v.svg_path("M8 10.5V7a4 4 0 0 1 8 0v3.5")
+                    }
+                }
+            }
+            v.small { _v => () }
+        }
+    }
+}
+
+priv fn intro(greeted: bool, mut v: web.View<DeskMsg>) {
+    v.section { v =>
+        v.class("intro")
+        v.div { v =>
+            v.class("hello")
+            v.aria_hidden()
+            v.svg("0 0 321 55") { v =>
+                if greeted { v.style_attr("visibility:hidden") }
+                v.svg_path_with(GREETING) { v => v.attr("pathLength", "1") }
+            }
+        }
+        v.h1 { v => v.text(NAME) }
+        v.p { v => v.class("bio"); v.text("I build tools for AI developers and contribute to open source.") }
+        v.a("mailto:$EMAIL") { v =>
+            v.class("available")
+            v.text("Open to opportunities ")
+            v.svg("0 0 170 9") { v =>
+                v.aria_hidden()
+                v.svg_path_with("M2 6Q71 0 168 4Q89 2 39 7") { v => v.attr("pathLength", "1") }
+            }
+        }
+    }
+}
+
+/// The handwritten greeting, one letter to a line.
+priv const GREETING: str = "M12 12Q7 27 4 46M34 10Q27 28 24 44M5 31L34 25
+M37 36Q55 29 46 25C38 22 29 49 46 41L54 36
+M55 36C72 12 67 0 62 12S46 59 70 34
+M70 34C86 9 80 3 76 12S60 58 85 33
+M95 25C86 21 77 46 88 42Q99 38 95 26Q99 33 106 29
+M118 51Q126 4 137 11Q141 13 136 18M116 31L137 26
+M138 26L134 42Q147 18 151 27
+M164 25C155 20 145 46 157 42Q168 38 164 26Q169 33 175 27
+M175 26L171 42Q190 13 184 39Q201 14 196 34Q192 48 205 37
+M228 14L217 45M219 17C252 -1 252 29 224 30
+M248 26Q235 58 260 26Q250 53 269 32
+M270 26L266 42Q288 12 281 35Q277 49 293 34
+M292 36Q310 29 301 25C293 22 284 50 305 39
+M318 10L311 32M309 41l-.3 1"

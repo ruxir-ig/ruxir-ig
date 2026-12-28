@@ -1,0 +1,129 @@
+/// The parts every page shares.
+namespace pune
+
+/// Text a page passes to its island: the page's name on the first line, then one `name url`
+/// line for each hashed file the island shows.
+pub struct Boot {
+    pub page: str
+    priv assets: Vec<str>
+}
+
+pub fn Boot.parse(text: str) -> Boot {
+    let lines = text.lines()
+    if lines.is_empty() { return Boot { page: "", assets: [] } }
+    let page = lines[0].clone()
+    Boot { page: move page, assets: lines.slice(1, lines.len()) }
+}
+
+/// The public URL of a file in `src/assets`, or an empty string when the page didn't pass it.
+pub fn Boot.url(b: Boot, name: str) -> str {
+    let prefix = "$name "
+    for line in b.assets {
+        if line.starts_with(prefix) { return line[prefix.len()..line.len()].clone() }
+    }
+    ""
+}
+
+/// `<main>` with the masthead. The homepage is the page with an empty name.
+pub fn frame<M>(
+    mut v: web.View<M>,
+    page: str,
+    album: (mut web.View<M>) -> (),
+    body: (mut web.View<M>) -> (),
+) {
+    // Opened by hand because a closure can't call the closures passed to its function.
+    let _ = v.open("main")
+    if page.is_empty() {
+        v.class("pune home")
+    } else {
+        v.data("section", page)
+        v.class("pune")
+    }
+    let _ = v.open("header")
+    v.class("mast")
+    if !page.is_empty() {
+        v.a("/") { v => v.class("return"); v.text("← $NAME") }
+    }
+    album(mut v)
+    if page.is_empty() {
+        v.a("/blog/") { v => v.class("blog"); v.text("Blog") }
+    }
+    v.close()
+    body(mut v)
+    v.close()
+}
+
+/// A page with no island and no album.
+pub fn static_page(page: str, body: (mut web.View<web.NoMsg>) -> ()) -> web.View<web.NoMsg> {
+    let v = web.View.new<web.NoMsg>()
+    frame(mut v, page, { _v => () }, body)
+    v
+}
+
+pub fn link<M>(mut v: web.View<M>, href: str, label: str) {
+    let _ = v.open("a")
+    v.href(href)
+    v.text(label)
+    v.close()
+}
+
+pub fn para<M>(mut v: web.View<M>, text: str) {
+    v.p { v => v.text(text) }
+}
+
+/// Makes a button open a dialog. `View.client_dialog_open` would also set the browser's own
+/// `command` attribute, which opens the dialog a second time and logs a warning.
+pub fn opens_dialog<M>(mut v: web.View<M>, id: str) { v.attr("data-bw-dialog-open", id) }
+
+pub const BEFORE_FOCUS: u32 = 901
+pub const AFTER_FOCUS: u32 = 902
+
+/// Moves the focus without scrolling the page. The runtime can only focus with scrolling, so
+/// this reports where the page was before and after. See `scroll_back`.
+pub fn focus_in_place<M>(mut cmds: web.Cmds<M>, selector: str) {
+    cmds.measure(BEFORE_FOCUS, "html")
+    cmds.focus_sel(selector)
+    cmds.measure(AFTER_FOCUS, "html")
+}
+
+/// `before` and `after` are the top of the page as `focus_in_place` reported it.
+pub fn scroll_back<M>(before: f64, after: f64, mut cmds: web.Cmds<M>) {
+    if std.f64.abs(after - before) >= 1.0 { cmds.scroll_to_y(std.f64.round(-before).to_i32()) }
+}
+
+pub fn pagination<M>(mut v: web.View<M>, label: str, links: [Link]) {
+    v.nav { v =>
+        v.class("pagination")
+        v.aria_label(label)
+        for l in links { link(mut v, l.href, l.label) }
+    }
+}
+
+priv const MONTHS: [str; 12] = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+/// `2026-12-04` → `4 December 2026`.
+pub fn long_date(iso: str) -> str {
+    let parts = iso.split("-")
+    if parts.len() != 3 { return iso.clone() }
+    let month = std.num.parse_u64(parts[1]) ?? 0
+    let day = std.num.parse_u64(parts[2]) ?? 0
+    if month < 1 || month > 12 || day < 1 || day > 31 { return iso.clone() }
+    "$day ${MONTHS[month - 1]} ${parts[0]}"
+}
+
+/// `x` in as few digits as CSS needs. Printing an `f64` exactly takes large tables, which every
+/// visitor would download.
+pub fn decimal(x: f64) -> str {
+    let scaled = std.f64.round(std.f64.abs(x) * 1_000_000.0).to_u64()
+    let whole = scaled / 1_000_000
+    let rest = scaled % 1_000_000
+    let sign = if x < 0.0 && scaled > 0 { "-" } else { "" }
+    if rest == 0 { return "$sign$whole" }
+    let digits = "${1_000_000 + rest}"
+    let end = digits.len()
+    while digits.byte(end - 1) == '0' { end -= 1 }
+    "$sign$whole.${digits[1..end]}"
+}

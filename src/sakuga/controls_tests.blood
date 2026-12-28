@@ -1,0 +1,191 @@
+namespace sakuga
+
+priv fn send(mut s: LabState, msg: LabMsg, kind: u8, value: str) {
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_on(mut s, msg, web.Event.text(kind, value), mut cmds)
+}
+
+priv fn click(mut s: LabState, id: u64) { send(mut s, .Activate(id), web.EVENT_CLICK, "") }
+
+priv fn frames(mut s: LabState, n: u64) {
+    let cmds = web.Cmds.new<LabMsg>()
+    for _ in 0..n {
+        cmds.clear()
+        let _ = lab_notify(mut s, .Frame(1, web.FrameEvent {
+            now_ms: (s.time * 1000.0).to_f64(), dt_ms: 16.0, dpr: 1.0, vw: 390.0, vh: 844.0, scroll_y: 0.0,
+        }), mut cmds)
+    }
+}
+
+test "replaying the progress bar empties it at once" {
+    let s = lab_new("")
+    frames(mut s, 120)
+    assert s.progress.p > 0.0
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_on(mut s, .Activate(PROGRESS), web.Event.text(web.EVENT_CLICK, ""), mut cmds)
+    assert s.progress.p == 0.0
+    assert cmds.host.len() == 1 && cmds.host[0].kind == web.CMD_SET_STYLE_SEL
+}
+
+test "primary squashes, rebounds, confirms and clears while secondary only squashes" {
+    let s = lab_new("")
+    send(mut s, .Press(PRIMARY), web.EVENT_POINTER_DOWN, "2,3,4,5")
+    assert s.buttons[PRIMARY].press.to == 0.5
+    send(mut s, .Release(PRIMARY), web.EVENT_POINTER_UP, "")
+    click(mut s, PRIMARY)
+    assert s.impact == 0.0 && s.buttons[PRIMARY].tilt.x == -5.0
+    frames(mut s, 48)
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_notify(mut s, .Timeout(1), mut cmds)
+    assert s.ok.to == 1.0 && s.buttons[PRIMARY].press.to == 1.0
+    frames(mut s, 120)
+    assert s.ok.to == 0.0
+    click(mut s, SECONDARY)
+    assert s.buttons[SECONDARY].press.x == 0.8 && s.said[SECONDARY] == "clicked"
+}
+
+test "toggle plays forward and uses the short reverse sequence" {
+    let s = lab_new("")
+    click(mut s, TOGGLE)
+    assert s.toggle && sprite(s.toggle, s.flip) == 0 && sprite(true, 0.5) == 15
+    assert sprite(true, 5.0) == 42
+    click(mut s, TOGGLE)
+    assert !s.toggle && sprite(false, s.flip) == 11 && sprite(false, 0.5) == 0
+}
+
+test "native range input and change are distinct and clamped at both ends" {
+    let s = lab_new("")
+    send(mut s, .Change(SLIDER), web.EVENT_INPUT, "-7")
+    assert s.slider.pos.to == 0.0 && s.said[SLIDER] == "input: 0"
+    send(mut s, .Change(SLIDER), web.EVENT_INPUT, "110")
+    frames(mut s, 6)
+    assert s.slider.peak > 1.3
+    send(mut s, .Change(SLIDER), web.EVENT_CHANGE, "100")
+    assert s.slider.pos.to == 1.0 && s.said[SLIDER] == "change: 100"
+    assert s.slider.peak == 0.0 && !s.fx.live.is_empty()
+}
+
+test "native checkbox and radio changes drive their own springs" {
+    let s = lab_new("")
+    send(mut s, .Change(CHECK), web.EVENT_CHANGE, "1")
+    assert s.checked && s.box.x == 0.68
+    send(mut s, .Change(CHECK), web.EVENT_CHANGE, "0")
+    assert !s.checked && s.said[CHECK] == "change: off"
+    send(mut s, .Change(RADIO), web.EVENT_CHANGE, "b")
+    assert s.radio_b && s.dots[1].to == 1.0 && s.dots[0].to == 0.0
+    send(mut s, .Change(RADIO), web.EVENT_CHANGE, "a")
+    assert !s.radio_b && s.dots[1].to == 0.0 && s.dots[0].to == 1.0
+}
+
+test "input feedback limits UTF-16 units without splitting a character" {
+    let s = lab_new("")
+    send(mut s, .Focus, web.EVENT_FOCUS, "")
+    assert s.field.x > 1.0
+    send(mut s, .Change(INPUT), web.EVENT_INPUT, "1234567890123456789012345678😀ポ")
+    assert s.said[INPUT] == "input: \"1234567890123456789012345678😀\""
+    assert s.field.x < 1.0
+}
+
+test "tab arrows wrap, Home and End select bounds, other keys pass through" {
+    let s = lab_new("")
+    send(mut s, .TabKey(0), web.EVENT_KEYDOWN, "ArrowLeft")
+    assert s.tabs.selected == 2
+    send(mut s, .TabKey(2), web.EVENT_KEYDOWN, "ArrowRight")
+    assert s.tabs.selected == 0
+    send(mut s, .TabKey(0), web.EVENT_KEYDOWN, "End")
+    assert s.tabs.selected == 2 && s.said[TABS] == "tab: Settings"
+    send(mut s, .TabKey(2), web.EVENT_KEYDOWN, "Home")
+    assert s.tabs.selected == 0 && tab_key(0, "Tab").is_none()
+    send(mut s, .PickTab(6), web.EVENT_CLICK, "")
+    assert s.tabs.selected == 2
+}
+
+test "rating arrows clamp and another click on the same score clears it" {
+    let s = lab_new("")
+    send(mut s, .RateKey, web.EVENT_KEYDOWN, "ArrowDown")
+    assert s.rating.score == 1
+    send(mut s, .RateKey, web.EVENT_KEYDOWN, "ArrowUp")
+    assert s.rating.score == 2
+    send(mut s, .Rate(12), web.EVENT_CLICK, "")
+    send(mut s, .RateKey, web.EVENT_KEYDOWN, "ArrowRight")
+    assert s.rating.score == 5
+    frames(mut s, 17)
+    assert s.rating.lit == 5
+    send(mut s, .Rate(5), web.EVENT_CLICK, "")
+    assert s.rating.score == 0 && s.rating.lit == 0
+}
+
+test "progress completes, loops and accepts immediate replay" {
+    let s = lab_new("")
+    frames(mut s, 520)
+    assert s.progress.p == 1.0 && s.progress.done > 0.0
+    assert s.said[PROGRESS] == "sakuga:done — load complete"
+    frames(mut s, 225)
+    assert s.progress.p < 1.0 && s.progress.done == 0.0
+    click(mut s, PROGRESS)
+    assert s.progress.p == 0.0 && s.progress.goal == 0.0 && !s.progress.said
+}
+
+test "toast supports dismissal and automatic expiry" {
+    let s = lab_new("")
+    click(mut s, SAVE)
+    frames(mut s, 15)
+    assert s.toast.phase == 2
+    send(mut s, .Dismiss, web.EVENT_CLICK, "")
+    frames(mut s, 20)
+    assert s.toast.phase == 0
+    click(mut s, SAVE)
+    frames(mut s, 200)
+    assert s.toast.phase == 0
+}
+
+test "tooltip handles focus, Escape and blur" {
+    let s = lab_new("")
+    send(mut s, .Hint, web.EVENT_FOCUS, "")
+    assert s.hint
+    send(mut s, .HintKey, web.EVENT_KEYDOWN, "Escape")
+    assert !s.hint
+    click(mut s, HELP)
+    assert s.hint
+    send(mut s, .Release(HELP), web.EVENT_BLUR, "")
+    assert !s.hint
+}
+
+test "reduced motion skips canvas, wheel smoothing and sprite playback" {
+    let s = lab_new("")
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_notify(mut s, .Media(1, true), mut cmds)
+    click(mut s, TOGGLE)
+    click(mut s, PRIMARY)
+    click(mut s, SAVE)
+    send(mut s, .Wheel, web.EVENT_WHEEL, "0,400,0,0")
+    frames(mut s, 10)
+    assert s.fx.live.is_empty() && sprite(s.toggle, s.flip) == 42
+    assert !s.scroll.active && s.toast.slide.x == 0.0
+}
+
+test "resuming a hidden page only requests a new frame if the last one fired" {
+    let s = lab_new("")
+    let cmds = web.Cmds.new<LabMsg>()
+    lab_init(mut s, mut cmds)
+    let _ = lab_notify(mut s, .Visibility(false), mut cmds)
+    assert s.hidden && s.frame_pending
+    let _ = lab_notify(mut s, .Visibility(true), mut cmds)
+    assert !s.hidden && s.frame_pending
+    let _ = lab_notify(mut s, .Visibility(false), mut cmds)
+    frames(mut s, 1)
+    assert !s.frame_pending && s.time == 0.0
+    let _ = lab_notify(mut s, .Visibility(true), mut cmds)
+    assert s.frame_pending && !s.hidden
+    frames(mut s, 1)
+    assert s.time > 0.0
+}
+
+test "type dust follows edits in the middle of the field" {
+    assert edit_prefix("abc", "aXbc") == "aX"
+    assert edit_prefix("aXbc", "abc") == "a"
+    assert edit_prefix("abc", "bc") == ""
+    assert edit_prefix("abc", "abcd") == "abcd"
+    assert edit_prefix("草の色", "草の緑色") == "草の緑"
+    assert edit_prefix("àxyz", "Ġxyz") == "Ġ"
+}

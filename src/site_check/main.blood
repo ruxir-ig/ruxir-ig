@@ -1,0 +1,88 @@
+namespace site_check
+
+priv const PDF: str = "/resume/ruchir-kalokhe.pdf"
+
+priv fn collect(root: str, dir: str, mut files: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for entry in std.sys.Fs.list("$root/$dir")? {
+        let path = "$dir${entry.name}"
+        if entry.kind is .Dir {
+            collect(root, "$path/", mut files)?
+        } else {
+            let _ = files.insert(move path)
+        }
+    }
+}
+
+priv fn assets(file: str, refs: Vec<str>, files: Set<str>, mut errors: Vec<str>) {
+    for url in refs {
+        let .Some(path) = local_path(file, url) else { continue }
+        if !exists(files, path) { errors.push("$file: missing local target $url") }
+    }
+}
+
+priv fn check(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let errors = Vec.new<str>()
+    let files = Set.new<str>()
+    collect(root, "", mut files)?
+    for route in ROUTES {
+        if !files.contains("${route}index.html") { errors.push("missing /${route}index.html") }
+    }
+    if !files.contains("resume-check/index.html") { errors.push("missing /resume-check/index.html") }
+    for file in files.items_view() {
+        if javascript(file) && !runtime(file) { errors.push("$file: unexpected JavaScript file") }
+        if file.ends_with(".css") {
+            let refs = Vec.new<str>()
+            css_urls(std.sys.Fs.read_text("$root/$file")?, mut refs)
+            assets(file, refs, files, mut errors)
+        }
+        if !file.ends_with(".html") { continue }
+        let html = std.sys.Fs.read_text("$root/$file")?
+        let page = tags(html)
+        script_errors(file, page, mut errors)
+        assets(file, references(page), files, mut errors)
+        if file == "resume-check/index.html" && !redirects(page) {
+            errors.push("/resume-check/: expected redirect to $PDF")
+        }
+        for route in ROUTES {
+            if file != "${route}index.html" { continue }
+            sharing(route, page, html, mut errors)
+            contacts(route, page, pune.EMAIL, mut errors)
+            navigation(route, page, html, mut errors)
+        }
+    }
+
+    if !rewrite(std.sys.Fs.read_text("vercel.json")?) { errors.push("vercel.json: expected /resume rewrite to $PDF") }
+    if !files.contains(PDF[1..PDF.len()]) {
+        errors.push("missing $PDF")
+    } else {
+        let pdf = std.sys.Fs.read("$root$PDF")?
+        if pdf.len() < 5 || !has_text(pdf[0..5], "%PDF-") { errors.push("$PDF: not a PDF") }
+        if !has_text(pdf, "/URI(mailto:${pune.EMAIL})") { errors.push("$PDF: missing email link") }
+        if has_text(pdf, "/URI(tel:") { errors.push("$PDF: contains a tel: link") }
+    }
+    let template = std.sys.Fs.read_text("resume/main.typ")?
+    if !template.contains("sys.inputs.at(\"email\"") { errors.push("resume/main.typ: missing email input") }
+    if private_phone(template) { errors.push("resume/main.typ: contains a phone number or tel: link") }
+    errors
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let root = args.get(0) ?? "dist"
+        try {
+            let errors = check(root)?
+            for error in errors { std.sys.Stdio.eprintln("site_check: $error") }
+            if errors.is_empty() { 0u8 } else { 1u8 }
+        } catch {
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("site_check: expected UTF-8 text")
+                1u8
+            }
+            e => {
+                std.sys.Stdio.eprintln("site_check: $e")
+                1u8
+            }
+        }
+    }
+}

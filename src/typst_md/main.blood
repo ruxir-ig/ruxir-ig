@@ -1,0 +1,129 @@
+namespace typst_md
+
+priv const USAGE: str = "usage: typst_md [-h] [-o OUTPUT] [-w] input"
+priv const HELP: str = r#"
+Convert Typst resume to Markdown
+
+positional arguments:
+  input                Input Typst file
+
+options:
+  -h, --help           show this help message and exit
+  -o, --output OUTPUT  Output Markdown file (default: same name as input with
+                       .md extension)
+  -w, --watch          Watch for changes and auto-regenerate
+
+Examples:
+  typst_md resume.typ
+  typst_md resume.typ -o output.md
+  typst_md resume.typ --watch
+"#
+
+priv struct Options {
+    input: str = ""
+    output: str = ""
+    watch: bool = false
+}
+
+priv enum Action { Help, Error(str), Run(Options) }
+
+priv fn parse(args: Vec<str>) -> Action {
+    let opt = Options {}
+    let extra = Vec.new<str>()
+    let positional = false
+    let i = 0u64
+    while i < args.len() {
+        let a = args[i]
+        i += 1
+        if positional || !a.starts_with("-") || a == "-" {
+            if opt.input.is_empty() { opt.input = a.clone() } else { extra.push(a.clone()) }
+        } else if a == "--" {
+            positional = true
+        } else if a == "--help" || a == "-h" {
+            return .Help
+        } else if a == "--watch" || a == "-w" {
+            opt.watch = true
+        } else if a == "--output" || a == "-o" {
+            if i == args.len() || (args[i].starts_with("-") && args[i] != "-") {
+                return .Error("argument -o/--output: expected one argument")
+            }
+            opt.output = args[i].clone()
+            i += 1
+        } else if a.starts_with("--output=") {
+            opt.output = a[9..a.len()].clone()
+        } else if a.starts_with("-o") {
+            let start = if a.starts_with("-o=") { 3u64 } else { 2u64 }
+            opt.output = a[start..a.len()].clone()
+        } else {
+            extra.push(a.clone())
+        }
+    }
+    if opt.input.is_empty() { return .Error("the following arguments are required: input") }
+    if !extra.is_empty() {
+        let rest = std.text.join(extra, " ")
+        return .Error("unrecognized arguments: $rest")
+    }
+    if opt.output.is_empty() {
+        opt.output = std.path.with_extension(opt.input, "md") ?? "${opt.input}.md"
+    }
+    .Run(move opt)
+}
+
+priv fn write(opt: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Stdio.write_out("Converting ${opt.input} to ${opt.output}...\n")?
+    let source = std.sys.Fs.read_text(opt.input)?
+    std.sys.write_text(opt.output, convert(source.replace("\r\n", "\n").replace("\r", "\n")))?
+    std.sys.Stdio.write_out("✓ Successfully converted to ${opt.output}\n")?
+}
+
+priv fn run(opt: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Signals }
+    fails { std.sys.IoError, std.Malformed } {
+    if !std.sys.Fs.exists(opt.input)? {
+        std.sys.Stdio.eprintln("Error: File '${opt.input}' not found")
+        return 1
+    }
+    write(opt)?
+    if opt.watch {
+        let signals = std.sys.Signals.open([.Int])?
+        defer std.sys.Signals.close(move signals) ?? ()
+        let last = std.sys.Fs.stat(opt.input)?
+        std.sys.Stdio.write_out("\n👀 Watching ${opt.input} for changes... (Press Ctrl+C to stop)\n")?
+        while std.sys.Signals.wait(signals, .Some(200000000))? is .None {
+            // Editors can replace the file with a new inode during save.
+            let now = std.sys.Fs.stat(opt.input) ?? continue
+            if now.modified != last.modified || now.inode != last.inode {
+                last = now
+                write(opt)?
+            }
+        }
+        std.sys.Stdio.write_out("\n✓ Stopped watching\n")?
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            match parse(std.os.args()) {
+                .Help => {
+                    std.sys.Stdio.write_out("$USAGE\n$HELP")?
+                    0u8
+                }
+                .Error(msg) => {
+                    std.sys.Stdio.eprintln("$USAGE\ntypst_md: error: $msg")
+                    2u8
+                }
+                .Run(opt) => run(opt)?,
+            }
+        } catch {
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("Error during conversion: input is not UTF-8")
+                1u8
+            }
+            e => {
+                std.sys.Stdio.eprintln("Error during conversion: $e")
+                1u8
+            }
+        }
+    }
+}

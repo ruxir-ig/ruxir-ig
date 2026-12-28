@@ -1,0 +1,9 @@
+/// The Sakuga VFX controls and the Motion Lab page. Pure, so the same code
+/// renders the static HTML and runs in the browser.
+Package {
+    name: "sakuga"
+    src: "."
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+}

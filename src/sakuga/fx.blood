@@ -1,0 +1,208 @@
+// Blood port of finktheartist/sakuga-vfx (https://github.com/finktheartist/sakuga-vfx).
+// MIT License
+//
+// Copyright (c) 2026 Justin Finkelman
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+namespace sakuga
+
+priv const PI: f32 = 3.14159265
+priv const TAU: f32 = 6.2831853
+
+priv fn sin(a: f32) -> f32 { std.f32.sin(a) }
+priv fn cos(a: f32) -> f32 { std.f32.cos(a) }
+priv fn abs(a: f32) -> f32 { std.f32.abs(a) }
+priv fn min(a: f32, b: f32) -> f32 { std.f32.min(a, b) }
+priv fn max(a: f32, b: f32) -> f32 { std.f32.max(a, b) }
+priv fn unit(a: f32) -> f32 { min(1.0, max(0.0, a)) }
+priv fn ease_in(t: f32) -> f32 { let x = unit(t); x * x * x }
+priv fn ease_out(t: f32) -> f32 { 1.0 - ease_in(1.0 - t) }
+priv fn back(t: f32) -> f32 {
+    let x = unit(t) - 1.0
+    1.0 + (2.70158 * x + 1.70158) * x * x
+}
+
+@derive(Copy)
+priv struct Spring {
+    x: f32
+    to: f32
+    k: f32
+    d: f32
+    v: f32 = 0.0
+}
+
+priv fn spring(x: f32, k: f32, d: f32) -> Spring { Spring { x, to: x, k, d } }
+
+priv fn step(mut s: Spring, dt: f32) -> f32 {
+    if dt <= 0.0 { return s.x }
+    // Bound the integration step even when the display misses a frame.
+    let n = std.f32.ceil(dt / 0.008).to_u64()
+    let h = dt / n.to_f32()
+    for _ in 0..n {
+        s.v += (-s.k * (s.x - s.to) - s.d * s.v) * h
+        s.x += s.v * h
+    }
+    if abs(s.x - s.to) < 0.00001 && abs(s.v) < 0.0001 { s.x = s.to; s.v = 0.0 }
+    s.x
+}
+
+@overflow(wrap)
+priv fn advance(mut seed: u32) -> u32 {
+    seed = seed * 1664525u32 + 1013904223u32
+    seed
+}
+
+priv fn rnd(mut seed: u32, lo: f32, hi: f32) -> f32 {
+    lo + (hi - lo) * (advance(mut seed) >> 8u32).to_f32() / 16777216.0
+}
+
+priv struct Palette { fill: str, shade: str, line: str, ink: str, accent: str }
+priv fn palette(original: bool) -> Palette {
+    if original {
+        Palette { fill: "#ffffff", shade: "#b8b3ff", line: "#5a4fd8", ink: "#1d1a4a", accent: "#ff5fa8" }
+    } else {
+        Palette { fill: "#f6f1e6", shade: "#848d99", line: "#080c13", ink: "#080c13", accent: "#e8a95d" }
+    }
+}
+
+@derive(Copy)
+priv struct Puff {
+    n: u64 = 5
+    size: f32 = 13.0
+    vx: f32 = 0.0
+    vy: f32 = -18.0
+    life: f32 = 0.8
+    delay: f32 = 0.0
+}
+
+@derive(Copy)
+priv struct Shards {
+    n: u64
+    speed: f32 = 190.0
+    size: f32 = 5.0
+    life: f32 = 0.75
+    dir: f32 = -1.5707963
+    arc: f32 = 3.14159265
+    grav: f32 = 420.0
+}
+
+@derive(Copy)
+priv struct Ticks {
+    n: u64 = 3
+    dir: f32
+    r: f32 = 4.0
+    len: f32
+    life: f32 = 0.4
+    fan: f32 = 0.42
+}
+
+@derive(Copy)
+priv struct Lines {
+    n: u64
+    dir: f32 = 3.14159265
+    len: f32
+    spread: f32
+    life: f32 = 0.3
+}
+
+@derive(Copy, Eq)
+priv enum Layer { Front, Button, Stars, Bar }
+
+@derive(Copy)
+priv enum Mark {
+    Cloud(Puff)
+    Burst(f32, u64)
+    Chip(f32, f32, f32, f32, f32)
+    Ring
+    Slash(f32, f32, f32, bool)
+    Streaks(Lines)
+    Fan(Ticks)
+    Donut(f32, f32, f32)
+    Wobble(f32, f32)
+    Glint(f32)
+    Letter(Word, f32, f32, Spring, bool)
+}
+
+@derive(Copy)
+priv struct Effect {
+    x: f32
+    y: f32
+    t: f32
+    life: f32
+    seed: u32
+    layer: Layer
+    mark: Mark
+}
+
+priv struct Fx {
+    seed: u32 = 47
+    live: Vec<Effect> = []
+    calm: bool = false
+    original: bool = false
+    baked: [bool; 12] = [false; 12]
+    dirty: [bool; 4] = [false; 4]
+}
+
+priv fn emit(mut f: Fx, x: f32, y: f32, life: f32, delay: f32, layer: Layer, mark: Mark) {
+    if f.calm { return }
+    // Replaying a particle's seed keeps its geometry stable without storing vertex arrays.
+    let seed = advance(mut f.seed)
+    f.live.push(Effect { x, y, life, t: -delay, seed, layer, mark })
+}
+
+priv fn puff(mut f: Fx, x: f32, y: f32, p: Puff) {
+    emit(mut f, x, y, p.life, p.delay, .Front, .Cloud(p))
+}
+
+priv fn ticks(mut f: Fx, x: f32, y: f32, p: Ticks) {
+    emit(mut f, x, y, p.life, 0.0, .Front, .Fan(p))
+}
+
+priv fn lines(mut f: Fx, x: f32, y: f32, p: Lines) {
+    emit(mut f, x, y, p.life, 0.0, .Front, .Streaks(p))
+}
+
+priv fn shards(mut f: Fx, x: f32, y: f32, p: Shards) {
+    for _ in 0..p.n {
+        let a = p.dir + rnd(mut f.seed, -p.arc, p.arc) * 0.5
+        let v = p.speed * rnd(mut f.seed, 0.5, 1.15)
+        let size = p.size * rnd(mut f.seed, 0.6, 1.4)
+        let spin = rnd(mut f.seed, -7.0, 7.0)
+        let life = p.life * rnd(mut f.seed, 0.7, 1.0)
+        emit(mut f, x, y, life, 0.0, .Front, .Chip(a, v, size, spin, p.grav))
+    }
+}
+
+priv fn sfx(mut f: Fx, word: Word, x: f32, y: f32, size: f32, rot: f32, life: f32) {
+    let s = spring(0.2, 520.0, 17.0)
+    s.to = 1.0
+    emit(mut f, x, y, life, 0.0, .Front, .Letter(word, size, rot, s, f.original))
+}
+
+priv fn age(mut f: Fx, dt: f32) {
+    for e in mut f.live {
+        e.t += dt
+        if e.mark is .Letter(word, size, rot, s, original) {
+            let motion = s
+            let _ = step(mut motion, dt)
+            e.mark = .Letter(word, size, rot, motion, original)
+        }
+    }
+    f.live.retain { e => e.t < e.life }
+}

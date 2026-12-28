@@ -1,0 +1,748 @@
+/// The island on the About page: a portrait to flip, the contact menu, and photos to enlarge
+/// or move around the table.
+namespace pune
+
+@derive(Copy, Eq, Show)
+pub enum AboutMsg {
+    Flip
+    MenuToggle
+    MailClick
+    CopyClick
+    /// Photo messages carry the photo's position in `print_at`.
+    Open(u32)
+    Press(u32)
+    Drag(u32)
+    Drop
+    DragCancel
+    TableFocus
+    PutBack
+    ViewerKey
+}
+
+/// Where a photo lies on the table, relative to its place in the layout.
+@derive(Copy, Eq, Show)
+priv struct Moved {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    /// 0 until it has been moved.
+    z: u32 = 0
+}
+
+/// A mouse button held down on a photo.
+@derive(Copy, Eq, Show)
+priv struct Grab {
+    photo: u32
+    /// Pointer position at the start.
+    from: Point
+    before: Moved
+    /// Far enough from the start to be a drag, not a click.
+    moving: bool = false
+}
+
+pub struct AboutState {
+    boot: str
+    /// Without the island a photo can't be enlarged, so its button must not open the viewer.
+    ready: bool = false
+    /// `.None` until the portrait is flipped for the first time.
+    flipped: Option<bool> = .None
+
+    menu_generation: u32 = 0
+    /// CSS that puts the open menu under the envelope.
+    menu_style: str = ""
+    envelope: web.Rect
+    page_top: f64 = 0.0
+    show_address: bool = false
+
+    /// The enlarged photo.
+    open: Option<u32> = .None
+    /// Part of the dialog's key, as in `Viewer`.
+    generation: u32 = 0
+    lifting: bool = false
+    leaving: bool = false
+    /// CSS transform that puts the enlarged photo back over its print.
+    spot: str = ""
+    enlarged: web.Rect
+    dialog_size: Point = Point { x: 0.0, y: 0.0 }
+
+    moved: [Moved; 10]
+    top_z: u32 = PRINT_COUNT
+    grab: Option<Grab> = .None
+    /// The click after a drag isn't meant to open the photo.
+    dragged: bool = false
+
+    /// The photos stay hidden until the table scrolls into view.
+    waiting: bool = false
+    /// The table still has to come into view for the first time.
+    armed: bool = false
+    dropped: bool = false
+    table_top: f64 = 0.0
+    table_checked: bool = false
+
+    reduced: bool = false
+    has_mouse: bool = false
+}
+
+priv const REDUCED_MEDIA: u32 = 1
+priv const MOUSE_MEDIA: u32 = 2
+priv const TABLE_RECT: u32 = 3
+priv const TABLE_SEEN: u32 = 4
+priv const SIGHT_SEEN: u32 = 5
+priv const MENU_FRAME: u32 = 6
+priv const PAGE_RECT: u32 = 7
+priv const ENVELOPE_RECT: u32 = 8
+priv const MENU_RECT: u32 = 9
+priv const MENU_CLOSE: u32 = 10
+priv const COPY_CHECK: u32 = 11
+priv const ASK_RECT: u32 = 12
+priv const WINDOW_SIZE: u32 = 13
+priv const OPEN_FRAME: u32 = 14
+priv const ENLARGED_RECT: u32 = 15
+priv const FROM_RECT: u32 = 16
+priv const TO_RECT: u32 = 17
+priv const DIALOG_SIZE: u32 = 18
+priv const DIALOG_RECT: u32 = 19
+/// Adds the generation, as in `Viewer`.
+priv const PUT_BACK: u32 = 1_000_000
+
+priv const PUT_BACK_MS: u32 = 260
+priv const NOWHERE: web.Rect = web.Rect { left: 0.0, top: 0.0, width: 0.0, height: 0.0, dpr: 1.0 }
+
+/// The three prints beside the hackathons come before the photos on the table.
+pub const PRINT_COUNT: u32 = 13
+priv const TABLE_START: u32 = 3
+
+pub fn print_at(i: u32) -> Print {
+    match i {
+        0 => CERTIFICATE,
+        1 => STATION,
+        2 => TEAM,
+        _ => PHOTOS[(i - TABLE_START).to_u64()].print,
+    }
+}
+
+pub fn about_new(boot: str) -> AboutState {
+    AboutState { boot: boot.clone(), envelope: NOWHERE, enlarged: NOWHERE, moved: [Moved {}; 10] }
+}
+
+pub fn about_init(mut s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
+    s.ready = true
+    cmds.match_media(REDUCED_MEDIA, "(prefers-reduced-motion: reduce)")
+    cmds.match_media(MOUSE_MEDIA, "(hover: hover) and (pointer: fine)")
+    cmds.subscribe(WINDOW_SIZE, "resize")
+    cmds.measure(TABLE_RECT, ".table")
+    cmds.observe_visible(TABLE_SEEN, ".table")
+    cmds.observe_resize(DIALOG_SIZE, ".sizer")
+}
+
+priv fn print_selector(i: u32) -> str { ".about [data-photo=\"$i\"]" }
+
+priv fn AboutState.close_menu(mut s: AboutState) {
+    s.menu_generation += 1
+    s.menu_style = ""
+}
+
+priv fn AboutState.put_back(mut s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
+    let .Some(i) = s.open else { return }
+    if s.leaving { return }
+    if s.reduced {
+        s.closed(mut cmds)
+    } else {
+        s.leaving = true
+        cmds.measure(TO_RECT, print_selector(i))
+        cmds.timeout(PUT_BACK + s.generation, PUT_BACK_MS)
+    }
+}
+
+priv fn AboutState.closed(mut s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
+    let .Some(i) = s.open else { return }
+    s.open = .None
+    s.generation += 1
+    s.lifting = false
+    s.leaving = false
+    s.spot = ""
+    s.dialog_size = Point { x: 0.0, y: 0.0 }
+    focus_in_place(mut cmds, print_selector(i))
+}
+
+/// Transform that lays the enlarged photo over its print, whose bounding box is `r`.
+priv fn AboutState.spot_over(s: AboutState, i: u32, r: web.Rect) -> str {
+    let to = s.enlarged
+    if to.width == 0.0 { return "none" }
+    let x = r.left + r.width / 2.0 - to.left - to.width / 2.0
+    let y = r.top + r.height / 2.0 - to.top - to.height / 2.0
+    let tilt = print_at(i).tilt
+    "translate(${decimal(x)}px,${decimal(y)}px) rotate(${decimal(tilt)}deg) scale(${decimal(unrotated_width(r.width, r.height, tilt) / to.width)})"
+}
+
+/// Width of a rectangle that fills a `w` by `h` bounding box when rotated by `degrees`.
+priv fn unrotated_width(w: f64, h: f64, degrees: f64) -> f64 {
+    let angle = std.f64.abs(degrees) * std.f64.PI / 180.0
+    let c = std.f64.cos(angle)
+    let s = std.f64.sin(angle)
+    (w * c - h * s) / (c * c - s * s)
+}
+
+pub fn about_on(mut s: AboutState, move msg: AboutMsg, ev: web.Event, mut cmds: web.Cmds<AboutMsg>) -> bool {
+    match msg {
+        .Flip => { s.flipped = .Some(!(s.flipped ?? false)) }
+        // The browser opens the menu after this event, so measure it in the next frame.
+        .MenuToggle => {
+            cmds.raf(MENU_FRAME)
+            return false
+        }
+        // Closing the menu removes the link, so let the click finish first.
+        .MailClick => {
+            cmds.timeout(MENU_CLOSE, 0)
+            return false
+        }
+        .CopyClick => {
+            cmds.timeout(COPY_CHECK, 300)
+            return false
+        }
+        .Open(i) => {
+            if s.dragged {
+                s.dragged = false
+                cmds.stop_propagation()
+                return false
+            }
+            s.open = .Some(i)
+            cmds.raf(OPEN_FRAME)
+        }
+        .Press(i) => {
+            s.dragged = false
+            let p = web.PointerEvent.parse(ev.value)
+            if s.has_mouse && p.buttons == 1 {
+                s.grab = .Some(Grab {
+                    photo: i, from: Point { x: p.client_x, y: p.client_y },
+                    before: s.moved[(i - TABLE_START).to_u64()],
+                })
+            }
+            return false
+        }
+        .Drag(i) => {
+            let .Some(g) = s.grab else { return false }
+            let p = web.PointerEvent.parse(ev.value)
+            if g.photo != i { return false }
+            // Released outside the photo before it became a drag.
+            if p.buttons == 0 {
+                s.grab = .None
+                return false
+            }
+            let dx = p.client_x - g.from.x
+            let dy = p.client_y - g.from.y
+            let at = (i - TABLE_START).to_u64()
+            if !g.moving {
+                if std.f64.hypot(dx, dy) < 5.0 { return false }
+                s.dragged = true
+                s.top_z += 1
+                s.moved[at].z = s.top_z
+                s.grab = .Some(Grab { moving: true, ..g })
+                cmds.pointer_capture_sel(print_selector(i), p.pointer_id, true)
+            }
+            s.moved[at].x = g.before.x + dx
+            s.moved[at].y = g.before.y + dy
+        }
+        .Drop => {
+            if s.grab is .None { return false }
+            s.grab = .None
+        }
+        // A touch that turned out to scroll the page.
+        .DragCancel => {
+            let .Some(g) = s.grab else { return false }
+            s.moved[(g.photo - TABLE_START).to_u64()] = g.before
+            s.grab = .None
+            s.dragged = false
+        }
+        // Keyboard users can reach a photo before the table scrolls into view.
+        .TableFocus => {
+            if !s.waiting { return false }
+            s.waiting = false
+        }
+        .PutBack => s.put_back(mut cmds),
+        .ViewerKey => {
+            if web.KeyEvent.parse(ev.value).key != "Escape" { return false }
+            cmds.prevent_default()
+            s.put_back(mut cmds)
+        }
+    }
+    true
+}
+
+pub fn about_notify(mut s: AboutState, ev: web.HostEvent, mut cmds: web.Cmds<AboutMsg>) -> bool {
+    match ev {
+        .Media(REDUCED_MEDIA, matches) => {
+            s.reduced = matches
+            return false
+        }
+        .Media(MOUSE_MEDIA, matches) => {
+            s.has_mouse = matches
+            return false
+        }
+
+        .Measure(TABLE_RECT, r) => {
+            s.table_top = r.top
+            return false
+        }
+        // The first report says whether the table starts out below the window.
+        .Visible(TABLE_SEEN, seen) => {
+            if s.table_checked { return false }
+            s.table_checked = true
+            if seen.visible || s.table_top <= 0.0 || s.reduced { return false }
+            s.armed = true
+            s.waiting = true
+            cmds.observe_visible(SIGHT_SEEN, ".sight")
+        }
+        .Visible(SIGHT_SEEN, seen) => {
+            if !seen.visible || !s.armed { return false }
+            s.armed = false
+            s.waiting = false
+            s.dropped = true
+        }
+
+        .Frame(MENU_FRAME, _) => {
+            cmds.measure(PAGE_RECT, "html")
+            cmds.measure(ENVELOPE_RECT, "[popovertarget=contact-options]")
+            cmds.measure(MENU_RECT, "#contact-options")
+            return false
+        }
+        .Measure(PAGE_RECT, r) => {
+            s.page_top = r.top
+            return false
+        }
+        .Measure(BEFORE_FOCUS, r) => {
+            s.page_top = r.top
+            return false
+        }
+        .Measure(AFTER_FOCUS, r) => {
+            scroll_back(s.page_top, r.top, mut cmds)
+            return false
+        }
+        .Measure(ENVELOPE_RECT, r) => {
+            s.envelope = r
+            return false
+        }
+        .Measure(MENU_RECT, r) => {
+            // The click closed the menu.
+            if r.width == 0.0 { return false }
+            let e = s.envelope
+            // Centered under the icon, but never past the edge of a small screen.
+            let left = "clamp(.75rem, ${decimal(e.left + e.width / 2.0 - r.width / 2.0)}px, 100% - ${decimal(r.width)}px - .75rem)"
+            s.menu_style = "left:$left;top:${decimal(e.top + e.height - s.page_top + 6.0)}px"
+        }
+        .Timeout(MENU_CLOSE) => {
+            s.close_menu()
+            focus_in_place(mut cmds, "[popovertarget=contact-options]")
+        }
+        .WindowResize(_) => {
+            if s.menu_style.is_empty() { return false }
+            s.close_menu()
+        }
+        // Once the address is on the clipboard, the runtime replaces this label for a while.
+        .Timeout(COPY_CHECK) => {
+            cmds.measure(ASK_RECT, "#contact-options .ask")
+            return false
+        }
+        // Without a width, it was replaced or the menu is closed.
+        .Measure(ASK_RECT, r) => {
+            if s.show_address || r.width == 0.0 { return false }
+            s.show_address = true
+        }
+
+        .Frame(OPEN_FRAME, _) => {
+            let .Some(i) = s.open else { return false }
+            // `sizer` doesn't report a dialog that opens and closes within a frame.
+            cmds.measure(DIALOG_RECT, ".sizer")
+            if !s.reduced {
+                cmds.measure(ENLARGED_RECT, ".photo-viewer .photo")
+                cmds.measure(FROM_RECT, print_selector(i))
+            }
+            return false
+        }
+        .Measure(DIALOG_RECT, r) => {
+            if s.open is .None || r.width > 0.0 { return false }
+            s.closed(mut cmds)
+        }
+        .Measure(ENLARGED_RECT, r) => {
+            s.enlarged = r
+            return false
+        }
+        .Measure(FROM_RECT, r) => {
+            let .Some(i) = s.open else { return false }
+            if s.leaving { return false }
+            s.spot = s.spot_over(i, r)
+            s.lifting = true
+        }
+        .Measure(TO_RECT, r) => {
+            let .Some(i) = s.open else { return false }
+            s.spot = s.spot_over(i, r)
+        }
+        .Timeout(id) if id == PUT_BACK + s.generation => s.closed(mut cmds),
+        .Resize(DIALOG_SIZE, size) => {
+            if s.open is .None { return false }
+            // Without a size, the browser itself has closed the dialog, as Back does on Android.
+            if size.width == 0.0 {
+                s.closed(mut cmds)
+                return true
+            }
+            if s.dialog_size.x != 0.0 { cmds.measure(ENLARGED_RECT, ".photo-viewer .photo") }
+            s.dialog_size = Point { x: size.width, y: size.height }
+            return false
+        }
+        _ => { return false }
+    }
+    true
+}
+
+pub fn about_draw(s: AboutState, mut v: web.View<AboutMsg>) {
+    let boot = Boot.parse(s.boot)
+    frame(mut v, "about", { _v => () }) { v =>
+        v.article { v =>
+            v.class("about")
+            v.aside { v =>
+                portrait(s.flipped, boot.url("ruchir.webp"), mut v)
+                social(mut v)
+                contact_menu(s, mut v)
+            }
+            note(mut v)
+            v.h2 { v => v.id("community"); v.text("Hackathons and campus life") }
+            community(s, boot, mut v)
+            v.div { v =>
+                v.class("outside")
+                v.id("outside")
+                v.h2 { v => v.text("A few postcards") }
+                para(mut v, "I love traveling. I’ve shared a few of my favorite photos below. One of them took me as far as my terrace.")
+                table(s, boot, mut v)
+                pagination(mut v, "More pages", [
+                    Link { label: "← All postcards", href: "/" },
+                    Link { label: "Projects →", href: "/projects/" },
+                ])
+            }
+        }
+        photo_viewer(s, boot, mut v)
+    }
+    sizer(mut v, "1")
+}
+
+priv fn portrait(flipped: Option<bool>, picture: str, mut v: web.View<AboutMsg>) {
+    let shows_back = flipped ?? false
+    v.button { v =>
+        v.type_attr("button")
+        v.class("portrait")
+        v.on_click(.Flip)
+        v.span { v => v.class("sr"); v.text("Flip photo.") }
+        v.span { v =>
+            v.class("front")
+            if flipped is .Some(back) { v.aria("hidden", if back { "true" } else { "false" }) }
+            v.img(picture, "Illustration of Ruchir by the water") { v =>
+                v.attr("width", "460")
+                v.attr("height", "460")
+                v.attr("draggable", "false")
+            }
+            v.span { v => v.class("caption"); v.text("Looking for internships!") }
+        }
+        v.span { v =>
+            v.class("back")
+            v.aria("hidden", if shows_back { "false" } else { "true" })
+            v.span { v =>
+                v.class("flag")
+                v.aria_hidden()
+                for i in 0..8u32 { v.span { v => v.style_attr("--column:$i") } }
+            }
+            v.span { v =>
+                v.class("prediction")
+                v.text("Oscar Piastri")
+                v.br()
+                v.text(" will be WDC")
+                v.br()
+                v.text(" in ")
+                v.span { v =>
+                    v.class("year")
+                    v.text("2027!")
+                    v.svg("0 0 108 15") { v =>
+                        v.aria_hidden()
+                        v.svg_path_with("M3 10 Q46 2 104 5 Q68 6 42 12") { v => v.attr("pathLength", "1") }
+                    }
+                }
+            }
+            v.svg("0 0 174 34") { v =>
+                v.class("watermark")
+                v.aria_hidden()
+                v.svg_el("title") { v => v.text("OP81") }
+                v.svg_g { v =>
+                    v.attr("transform", "translate(10 0) skewX(-16)")
+                    v.attr("fill", "currentColor")
+                    v.attr("fill-rule", "evenodd")
+                    for shape in OP81 { v.svg_path(shape) }
+                }
+            }
+        }
+    }
+}
+
+priv const OP81: [str; 4] = [
+    "M13 0H35Q45 0 45 10V21Q45 34 32 34H10Q0 34 0 24V13Q0 0 13 0ZM16 9Q12 9 12 13V22Q12 25 16 25H29Q33 25 33 21V12Q33 9 29 9Z",
+    "M49 0H83Q93 0 93 10V13Q93 24 82 24H61V34H49ZM61 9V16H77Q81 16 81 12.5Q81 9 77 9Z",
+    "M107 0H130Q140 0 140 9Q140 14 134 16Q140 18 140 24Q140 34 129 34H106Q96 34 96 25Q96 19 102 17Q96 15 96 10Q96 0 107 0ZM111 8Q108 8 108 11Q108 14 111 14H125Q128 14 128 11Q128 8 125 8ZM111 20Q108 20 108 23Q108 26 111 26H125Q128 26 128 23Q128 20 125 20Z",
+    "M142 10L152 0H164V34H151V10Z",
+]
+
+priv const GITHUB_ICON: str = "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+priv const TWITTER_ICON: str = "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z"
+priv const LINKEDIN_ICON: str = "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"
+priv const RESUME_ICON: str = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"
+
+priv fn social(mut v: web.View<AboutMsg>) {
+    v.nav { v =>
+        v.class("social")
+        v.aria_label("Find me")
+        social_link(mut v, GITHUB, "GitHub", GITHUB_ICON)
+        social_link(mut v, TWITTER, "Twitter", TWITTER_ICON)
+        social_link(mut v, LINKEDIN, "LinkedIn", LINKEDIN_ICON)
+        v.a(RESUME) { v =>
+            v.aria_label("Résumé")
+            v.svg("0 0 24 24") { v =>
+                outline(mut v)
+                v.attr("stroke-linecap", "round")
+                v.svg_path(RESUME_ICON)
+            }
+        }
+        v.button { v =>
+            v.type_attr("button")
+            v.aria_label("Email")
+            v.popover_target("contact-options")
+            v.on_click(.MenuToggle)
+            v.svg("0 0 24 24") { v =>
+                outline(mut v)
+                v.svg_rect { v =>
+                    v.attr("x", "1.5")
+                    v.attr("y", "4")
+                    v.attr("width", "21")
+                    v.attr("height", "16")
+                    v.attr("rx", "2")
+                }
+                v.svg_path("m2.5 6 9.5 7.5L21.5 6")
+            }
+        }
+    }
+}
+
+priv fn social_link(mut v: web.View<AboutMsg>, href: str, label: str, icon: str) {
+    v.a(href) { v =>
+        v.aria_label(label)
+        v.svg("0 0 24 24") { v =>
+            v.attr("fill", "currentColor")
+            v.aria_hidden()
+            v.svg_path(icon)
+        }
+    }
+}
+
+priv fn outline(mut v: web.View<AboutMsg>) {
+    v.attr("fill", "none")
+    v.attr("stroke", "currentColor")
+    v.attr("stroke-width", "1.9")
+    v.attr("stroke-linejoin", "round")
+    v.aria_hidden()
+}
+
+priv fn contact_menu(s: AboutState, mut v: web.View<AboutMsg>) {
+    v.div { v =>
+        // A new key closes the menu by replacing it.
+        v.key("menu-${s.menu_generation}")
+        v.attr("popover", "auto")
+        v.id("contact-options")
+        if !s.menu_style.is_empty() { v.style_attr(s.menu_style) }
+        v.a("mailto:$EMAIL") { v => v.on_click(.MailClick); v.text("Email me") }
+        v.button { v =>
+            v.type_attr("button")
+            v.client_copy(EMAIL, "")
+            v.on_click(.CopyClick)
+            v.span { v =>
+                v.aria("live", "polite")
+                v.span { v =>
+                    // Without clipboard access, show the address so it can be copied by hand.
+                    v.class(if s.show_address { "ask address" } else { "ask" })
+                    v.text(if s.show_address { EMAIL } else { "Copy email" })
+                }
+                v.span { v => v.class("copied"); v.text("Copied!") }
+            }
+        }
+    }
+}
+
+priv fn note(mut v: web.View<AboutMsg>) {
+    v.div { v =>
+        v.class("note")
+        v.h1 { v => v.text("Hi, I’m Ruchir.") }
+        para(mut v, "I’ve always loved the idea of working on a computer. It started with playing video games. Then I got curious about what was going on inside the computer itself.")
+        para(mut v, "What amazed me most about multiplayer games was how I could play with my friends without them being nearby and still have just as much fun, maybe even more. That got me curious about the internet and everything you could do with it.")
+        para(mut v, "This is my corner of it!")
+        v.p { v =>
+            v.text("It brings me so much joy to see someone use ")
+            link(mut v, "/projects/", "something I’ve built")
+            v.text(", however small.")
+        }
+        v.p { v =>
+            v.text("Lately, I’ve been diving into machine learning, exploring everything from ")
+            link(mut v, "$GITHUB/SAR-Image-Colorization/blob/6548cdddeeb599d7864c3675d8a1771c454ecd55/model.py#L235-L242", "loss functions")
+            v.text(" to ")
+            link(mut v, "$GITHUB/MuseTalk-API#gfpgan-optimization", "inference optimization")
+            v.text(". I’ve learned a lot, and there’s still so much I want to figure out.")
+        }
+        para(mut v, "At the end of the day, I want to solve real problems and get that little dopamine hit when I do! That’s what gets me out of bed every morning, excited to build and learn.")
+        para(mut v, "Thanks for reading.")
+        v.svg("55 20 520 160") { v =>
+            v.aria_label("Ruchir’s signature")
+            v.role("img")
+            v.svg_path_with("M 238 40 L 418 40 L 223 160 L 373 100 L 478 40 L 238 40 L 493 100 L 73 100 L 553 100 L 538 40 L 493 100 L 373 100 L 178 40") { v => v.attr("pathLength", "1") }
+        }
+    }
+}
+
+priv fn community(s: AboutState, boot: Boot, mut v: web.View<AboutMsg>) {
+    v.div { v =>
+        v.class("community")
+        v.section { v =>
+            v.class("gdg")
+            v.div { v =>
+                v.img(boot.url("gdg.webp"), "Google Developer Groups logo") { v =>
+                    v.attr("width", "316")
+                    v.attr("height", "182")
+                }
+                v.h3 { v => v.text("GDG on Campus") }
+                v.p { v => v.class("aside"); v.text("AI/ML member, PES Modern College of Engineering") }
+                para(mut v, "In January 2026, I helped lead the team that organized IMACE, our chapter’s open innovation hackathon. I was also on the judging panel.")
+            }
+            paper_print(s, boot, 0, "(width < 42rem) 80vw, 17rem", mut v)
+        }
+        v.section { v =>
+            v.class("odoo")
+            v.div { v =>
+                rank(mut v, "85th ", "of 857 teams")
+                v.h3 { v => v.text("Odoo Hackathon") }
+                para(mut v, "I led our team in a hackathon with teams from across India. We made it to the finals in Gandhinagar, Gujarat.")
+            }
+            v.div { v =>
+                v.class("pair")
+                paper_print(s, boot, 1, "(width < 42rem) 45vw, 9rem", mut v)
+                paper_print(s, boot, 2, "(width < 42rem) 45vw, 9rem", mut v)
+            }
+        }
+        v.section { v =>
+            v.class("ranks")
+            v.div { v =>
+                rank(mut v, "Top 20", "")
+                v.h3 { v => v.text("MCCIA Hackathon 2026") }
+                v.p { v =>
+                    v.text("We built ")
+                    link(mut v, "$GITHUB/mccia-tracelink", "TraceLink")
+                    v.text(" to trace a faulty batch back to its suppliers.")
+                }
+            }
+            v.div { v =>
+                rank(mut v, "236th ", "in India")
+                v.h3 { v => v.text("HackRx 6.0") }
+            }
+        }
+    }
+}
+
+priv fn rank(mut v: web.View<AboutMsg>, place: str, among: str) {
+    v.p { v =>
+        v.class("rank")
+        v.text(place)
+        if !among.is_empty() { v.small { v => v.text(among) } }
+    }
+}
+
+/// A print that a click enlarges. While enlarged, its place stays empty.
+priv fn paper_print(s: AboutState, boot: Boot, i: u32, sizes: str, mut v: web.View<AboutMsg>) {
+    let p = print_at(i)
+    let hidden = if s.open is .Some(o) && o == i { ";visibility:hidden" } else { "" }
+    v.button { v =>
+        v.type_attr("button")
+        v.data("photo", "$i")
+        v.aria("haspopup", "dialog")
+        if s.ready { opens_dialog(mut v, "photo-viewer") }
+        v.on_click(.Open(i))
+        if i < TABLE_START {
+            v.class("photo")
+            v.style_attr("rotate:${decimal(p.tilt)}deg$hidden")
+        } else {
+            let held = s.grab is .Some(g) && g.photo == i && g.moving
+            v.class(if held { "photo held" } else { "photo" })
+            v.style_attr("${s.place(i - TABLE_START)}$hidden")
+            v.on_pointer_down(.Press(i))
+            v.on_pointer_move(.Drag(i))
+            v.on_pointer_up(.Drop)
+            v.on_pointer_cancel(.DragCancel)
+        }
+        print_picture(p, boot, sizes, true, mut v)
+    }
+}
+
+/// Position on the table, for wide and narrow windows.
+priv fn AboutState.place(s: AboutState, i: u32) -> str {
+    let at = i.to_u64()
+    let photo = PHOTOS[at]
+    let w = photo.wide
+    let n = photo.narrow
+    let layout = "--i:$i;--tilt:${decimal(photo.print.tilt)}deg;--x:${decimal(w.x)};--y:${decimal(w.y)};--w:${decimal(w.w)};--nx:${decimal(n.x)};--ny:${decimal(n.y)};--nw:${decimal(n.w)}"
+    let m = s.moved[at]
+    if m.z == 0 { return layout }
+    "$layout;translate:${decimal(m.x)}px ${decimal(m.y)}px;z-index:${m.z}"
+}
+
+priv fn print_picture(p: Print, boot: Boot, sizes: str, lazy: bool, mut v: web.View<AboutMsg>) {
+    let full = boot.url("${p.name}.webp")
+    let small = boot.url("${p.name}-560.webp")
+    v.img(small, p.alt) { v =>
+        v.attr("srcset", "$small 560w, $full ${p.width}w")
+        v.attr("sizes", sizes)
+        v.attr("width", "${p.width}")
+        v.attr("height", "${p.height}")
+        if lazy { v.attr("loading", "lazy") }
+        v.attr("decoding", "async")
+        v.attr("draggable", "false")
+    }
+    v.span { v => v.text(p.caption) }
+}
+
+priv fn table(s: AboutState, boot: Boot, mut v: web.View<AboutMsg>) {
+    v.div { v =>
+        v.class(if s.waiting { "table waiting" } else if s.dropped { "table dropped" } else { "table" })
+        v.on_focus(.TableFocus)
+        for i in 0..PHOTOS.len() {
+            let photo = PHOTOS[i]
+            let sizes = "(width < 48rem) ${decimal(photo.narrow.w)}vw, ${decimal(std.f64.round(photo.wide.w * 0.8))}rem"
+            paper_print(s, boot, i.to_u32() + TABLE_START, sizes, mut v)
+        }
+        // Marks how far the table has to scroll into view.
+        v.span { v => v.class("sight"); v.aria_hidden() }
+    }
+}
+
+priv fn photo_viewer(s: AboutState, boot: Boot, mut v: web.View<AboutMsg>) {
+    v.dialog { v =>
+        v.key("photo-viewer-${s.generation}")
+        v.id("photo-viewer")
+        v.class(if s.leaving { "photo-viewer leaving" } else { "photo-viewer" })
+        v.aria_label("Photo")
+        // Lets a click on the background keep the focus, and with it Escape, in the dialog.
+        v.tabindex("-1")
+        v.on_click(.PutBack)
+        v.on_keydown(.ViewerKey)
+        v.button { v =>
+            v.class(if s.lifting { "photo lifting" } else { "photo" })
+            v.type_attr("button")
+            v.aria("describedby", "photo-hint")
+            if s.open is .Some(i) {
+                let p = print_at(i)
+                let spot = if s.spot.is_empty() { "" } else { ";--spot:${s.spot}" }
+                v.style_attr("--ratio:${decimal(p.width.to_f64() / p.height.to_f64())}$spot")
+                print_picture(p, boot, "92vw", false, mut v)
+            }
+        }
+        v.span { v => v.class("sr"); v.id("photo-hint"); v.text("Press to put the photo back.") }
+    }
+}

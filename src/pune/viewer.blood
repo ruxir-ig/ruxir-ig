@@ -1,0 +1,504 @@
+/// Picks a stamp up from the page to look at it: tilt, zoom, pan, and turn it over for its story.
+namespace pune
+
+/// The print a stamp was picked up from, and goes back to.
+@derive(Copy, Eq, Show)
+pub struct Origin {
+    pub position: u32
+    pub in_album: bool
+}
+
+pub fn Origin.button(o: Origin) -> str {
+    let place = if o.in_album { ".mounts" } else { ".deck" }
+    "$place [data-stamp=\"${o.position}\"]"
+}
+
+@derive(Copy, Eq, Show)
+pub enum ViewerMsg { Down, PaperDown, Move, Up, Cancel, Lost, Wheel, Key, Turn, Close }
+
+@derive(Copy, Eq, Show)
+pub enum Motion { Still, Lifting, Returning }
+
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+@derive(Copy, Eq, Show)
+priv struct Finger {
+    id: u32
+    at: Point
+}
+
+/// The pen writing the story line by line.
+@derive(Copy, Eq, Show)
+priv struct Pen {
+    lines: f64
+    /// Time of the first frame.
+    began: Option<f64> = .None
+    /// 0 to 1.
+    progress: f64 = 0.0
+}
+
+pub struct Viewer {
+    /// Part of the dialog's key. A new key replaces the dialog, which is how it gets closed:
+    /// the runtime can open a dialog but not close one.
+    pub generation: u32 = 0
+    pub origin: Option<Origin> = .None
+    pub motion: Motion = .Still
+    /// CSS transform that puts the stamp back over its origin.
+    pub spot: str = ""
+    pub reversed: bool = false
+    pub scale: f64 = 1.0
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub rx: f64 = 0.0
+    pub ry: f64 = 0.0
+    /// Once the visitor has moved the stamp, it no longer follows a hovering mouse.
+    by_hand: bool = false
+    fingers: Vec<Finger> = []
+    /// Where a press started, for as long as it can still be a tap.
+    tap: Option<Point> = .None
+    on_paper: bool = false
+    /// Last position of the mouse. Wheel events don't have one.
+    hover: Option<Point> = .None
+    stage: Point = Point { x: 0.0, y: 0.0 }
+    paper: Point = Point { x: 0.0, y: 0.0 }
+    line_height: f64 = 0.0
+    pub pen: Option<Pen> = .None
+}
+
+priv const LIFT_FRAME: u32 = 101
+/// Like `LIFT_FRAME`, without the motion.
+priv const OPEN_STILL_FRAME: u32 = 111
+priv const STAGE_SIZE: u32 = 102
+priv const PAPER_SIZE: u32 = 103
+priv const STAGE_RECT: u32 = 104
+priv const PAPER_RECT: u32 = 105
+priv const LIFT_RECT: u32 = 106
+priv const RETURN_RECT: u32 = 107
+priv const LINE_RECT: u32 = 108
+priv const STORY_RECT: u32 = 109
+priv const PEN_FRAME: u32 = 110
+/// Timers add the generation, so that a late one can't end the next stamp's motion.
+priv const LIFTED: u32 = 1_000_000
+priv const RETURNED: u32 = 2_000_000
+
+priv const LIFT_MS: u32 = 430
+priv const RETURN_MS: u32 = 250
+priv const PEN_DELAY_MS: f64 = 250.0
+priv const PEN_MS: f64 = 1450.0
+priv const MAX_TILT: f64 = 36.0
+priv const MAX_SCALE: f64 = 5.0
+
+/// Reports the sizes of the stage and the stamp from now on. See `sizer`.
+pub fn Viewer.watch<M>(s: Viewer, mut cmds: web.Cmds<M>) {
+    let _ = s
+    cmds.observe_resize(STAGE_SIZE, ".sizer")
+    cmds.observe_resize(PAPER_SIZE, ".sizer span")
+}
+
+/// The pointer is about to pick a stamp up, and may then turn the wheel without moving.
+pub fn Viewer.reach(mut s: Viewer, p: web.PointerEvent) {
+    s.hover = .Some(Point { x: p.client_x, y: p.client_y })
+}
+
+/// Prepares the dialog. The button that sent the click then opens it.
+pub fn Viewer.pick_up<M>(mut s: Viewer, origin: Origin, reduced: bool, mut cmds: web.Cmds<M>) {
+    s = Viewer { generation: s.generation, origin: .Some(origin), hover: s.hover }
+    cmds.raf(if reduced { OPEN_STILL_FRAME } else { LIFT_FRAME })
+}
+
+priv fn Viewer.put_back<M>(mut s: Viewer, reduced: bool, mut cmds: web.Cmds<M>) {
+    let .Some(origin) = s.origin else { return }
+    if s.motion is .Returning { return }
+    s.motion = .Returning
+    if reduced {
+        s.closed()
+        focus_in_place(mut cmds, origin.button())
+    } else {
+        s.spot = ""
+        cmds.measure(RETURN_RECT, "${origin.button()} .stamp-print")
+    }
+}
+
+priv fn Viewer.closed(mut s: Viewer) {
+    s = Viewer { generation: s.generation + 1 }
+}
+
+priv fn Viewer.reset(mut s: Viewer) {
+    s.scale = 1.0
+    s.x = 0.0
+    s.y = 0.0
+    s.rx = 0.0
+    s.ry = 0.0
+    s.by_hand = false
+}
+
+/// Keeps a zoomed stamp from being dragged off the screen.
+priv fn Viewer.limit(mut s: Viewer) {
+    let x = std.f64.max(0.0, (s.paper.x * s.scale - s.stage.x) / 2.0)
+    let y = std.f64.max(0.0, (s.paper.y * s.scale - s.stage.y) / 2.0)
+    s.x = std.f64.clamp(s.x, -x, x)
+    s.y = std.f64.clamp(s.y, -y, y)
+}
+
+priv fn Viewer.zoom(mut s: Viewer, factor: f64, about: Option<Point>) {
+    let next = std.f64.clamp(s.scale * factor, 1.0, MAX_SCALE)
+    if next == 1.0 {
+        s.reset()
+        return
+    }
+    let center = Point { x: s.stage.x / 2.0, y: s.stage.y / 2.0 }
+    let p = about ?? center
+    let ax = p.x - center.x
+    let ay = p.y - center.y
+    s.x = ax + (s.x - ax) * next / s.scale
+    s.y = ay + (s.y - ay) * next / s.scale
+    s.scale = next
+    s.rx = 0.0
+    s.ry = 0.0
+    s.limit()
+}
+
+priv fn Viewer.drag(mut s: Viewer, dx: f64, dy: f64) {
+    s.by_hand = true
+    if s.scale > 1.0 {
+        s.x += dx
+        s.y += dy
+        s.limit()
+    } else {
+        s.ry = std.f64.clamp(s.ry + dx * 0.19, -MAX_TILT, MAX_TILT)
+        s.rx = std.f64.clamp(s.rx - dy * 0.19, -MAX_TILT, MAX_TILT)
+    }
+}
+
+priv fn Viewer.stop_lift(mut s: Viewer) {
+    if s.motion is .Lifting { s.motion = .Still }
+}
+
+priv fn Viewer.turn<M>(mut s: Viewer, reduced: bool, mut cmds: web.Cmds<M>) {
+    s.stop_lift()
+    s.reset()
+    s.reversed = !s.reversed
+    s.pen = .None
+    if s.reversed && !reduced {
+        cmds.measure(LINE_RECT, ".story .line")
+        cmds.measure(STORY_RECT, ".story p")
+    }
+}
+
+priv fn Viewer.press<M>(mut s: Viewer, p: web.PointerEvent, on_paper: bool, mut cmds: web.Cmds<M>) -> bool {
+    if s.motion is .Returning || p.buttons & 1 == 0 || s.fingers.len() >= 2 { return false }
+    s.stop_lift()
+    s.on_paper = on_paper
+    let at = Point { x: p.client_x, y: p.client_y }
+    s.tap = if s.fingers.is_empty() { .Some(at) } else { .None }
+    s.fingers.push(Finger { id: p.pointer_id, at })
+    cmds.pointer_capture_sel(".stage", p.pointer_id, true)
+    true
+}
+
+priv fn Viewer.finger(s: Viewer, id: u32) -> Option<u64> {
+    for i in 0..s.fingers.len() { if s.fingers[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// Returns whether the finger was down.
+priv fn Viewer.lift_finger(mut s: Viewer, id: u32) -> bool {
+    let before = s.fingers.len()
+    s.fingers.retain { f => f.id != id }
+    s.fingers.len() != before
+}
+
+priv fn Viewer.point(mut s: Viewer, p: web.PointerEvent, reduced: bool) -> bool {
+    if s.motion is .Returning { return false }
+    let to = Point { x: p.client_x, y: p.client_y }
+    s.hover = .Some(to)
+    let .Some(i) = s.finger(p.pointer_id) else {
+        // Only a mouse moves without a button or finger down.
+        if p.buttons != 0 || !s.fingers.is_empty() || s.by_hand || s.scale != 1.0 || reduced
+            || s.motion is .Lifting || s.stage.x == 0.0 || s.stage.y == 0.0
+        {
+            return false
+        }
+        s.ry = (to.x / s.stage.x - 0.5) * 32.0
+        s.rx = (0.5 - to.y / s.stage.y) * 28.0
+        return true
+    }
+    if s.tap is .Some(start) && std.f64.hypot(to.x - start.x, to.y - start.y) > 5.0 { s.tap = .None }
+    let from = s.fingers[i].at
+    if s.fingers.len() == 2 {
+        let other = s.fingers[1 - i].at
+        let before = std.f64.max(1.0, std.f64.hypot(from.x - other.x, from.y - other.y))
+        let after = std.f64.hypot(to.x - other.x, to.y - other.y)
+        s.zoom(after / before, .Some(Point { x: (from.x + other.x) / 2.0, y: (from.y + other.y) / 2.0 }))
+        s.x += (to.x - from.x) / 2.0
+        s.y += (to.y - from.y) / 2.0
+        s.limit()
+    } else {
+        s.drag(to.x - from.x, to.y - from.y)
+    }
+    s.fingers[i].at = to
+    true
+}
+
+priv fn Viewer.release<M>(mut s: Viewer, p: web.PointerEvent, reduced: bool, mut cmds: web.Cmds<M>) {
+    if !s.lift_finger(p.pointer_id) || s.tap is .None || s.motion is .Returning { return }
+    s.tap = .None
+    if !s.on_paper {
+        s.put_back(reduced, mut cmds)
+    } else if s.scale > 1.0 {
+        s.reset()
+    } else {
+        s.zoom(2.25, .Some(Point { x: p.client_x, y: p.client_y }))
+    }
+}
+
+/// Returns whether the key did something.
+priv fn Viewer.key<M>(mut s: Viewer, key: web.KeyEvent, reduced: bool, mut cmds: web.Cmds<M>) -> bool {
+    if key.mods & (web.MOD_ALT | web.MOD_CTRL | web.MOD_META) != 0 { return false }
+    match key.key {
+        "Escape" => s.put_back(reduced, mut cmds),
+        "f" => s.turn(reduced, mut cmds),
+        "+" | "=" => s.zoom(1.4, .None),
+        "-" => s.zoom(1.0 / 1.4, .None),
+        "0" => s.reset(),
+        "ArrowUp" => s.drag(0.0, -30.0),
+        "ArrowDown" => s.drag(0.0, 30.0),
+        "ArrowLeft" => s.drag(-30.0, 0.0),
+        "ArrowRight" => s.drag(30.0, 0.0),
+        _ => { return false }
+    }
+    true
+}
+
+pub fn Viewer.on<M>(mut s: Viewer, msg: ViewerMsg, ev: web.Event, reduced: bool, mut cmds: web.Cmds<M>) -> bool {
+    if s.origin is .None { return false }
+    match msg {
+        .Down => { return s.press(web.PointerEvent.parse(ev.value), false, mut cmds) }
+        .PaperDown => { return s.press(web.PointerEvent.parse(ev.value), true, mut cmds) }
+        .Move => { return s.point(web.PointerEvent.parse(ev.value), reduced) }
+        .Up => s.release(web.PointerEvent.parse(ev.value), reduced, mut cmds),
+        .Cancel => { s.tap = .None }
+        .Lost => { let _ = s.lift_finger(web.PointerEvent.parse(ev.value).pointer_id) }
+        .Wheel => {
+            cmds.prevent_default()
+            s.stop_lift()
+            let w = web.WheelEvent.parse(ev.value)
+            let rate = if w.mode == 0 { 0.0025 } else { 0.07 }
+            s.zoom(std.f64.exp(-w.dy * rate), s.hover)
+        }
+        .Key => {
+            if !s.key(web.KeyEvent.parse(ev.value), reduced, mut cmds) { return false }
+            cmds.prevent_default()
+        }
+        .Turn => s.turn(reduced, mut cmds),
+        .Close => s.put_back(reduced, mut cmds),
+    }
+    true
+}
+
+/// Transform that lays the stamp exactly over `r`.
+priv fn Viewer.spot_over(s: Viewer, r: web.Rect) -> str {
+    let dx = r.left + r.width / 2.0 - s.stage.x / 2.0
+    let dy = r.top + r.height / 2.0 - s.stage.y / 2.0
+    let scale = if s.paper.x > 0.0 { r.width / s.paper.x } else { 1.0 }
+    "translate(${decimal(dx)}px,${decimal(dy)}px) scale(${decimal(scale)})"
+}
+
+pub fn Viewer.notify<M>(mut s: Viewer, ev: web.HostEvent, mut cmds: web.Cmds<M>) -> bool {
+    let .Some(origin) = s.origin else { return false }
+    match ev {
+        // `sizer` doesn't report a dialog that closes and opens within a frame, so look once here.
+        .Frame(id, _) if id == LIFT_FRAME || id == OPEN_STILL_FRAME => {
+            cmds.measure(STAGE_RECT, ".sizer")
+            cmds.measure(PAPER_RECT, ".sizer span")
+            if id == LIFT_FRAME { cmds.measure(LIFT_RECT, "${origin.button()} .stamp-print") }
+            return false
+        }
+        .Measure(STAGE_RECT, r) => {
+            if r.width == 0.0 {
+                s.closed()
+                return true
+            }
+            s.stage = Point { x: r.width, y: r.height }
+        }
+        .Measure(PAPER_RECT, r) => { s.paper = Point { x: r.width, y: r.height } }
+        .Measure(LIFT_RECT, r) => {
+            if s.motion is .Returning { return false }
+            s.spot = s.spot_over(r)
+            s.motion = .Lifting
+            cmds.timeout(LIFTED + s.generation, LIFT_MS)
+        }
+        .Measure(RETURN_RECT, r) => {
+            s.spot = s.spot_over(r)
+            cmds.timeout(RETURNED + s.generation, RETURN_MS)
+        }
+        .Timeout(id) if id == LIFTED + s.generation => s.stop_lift(),
+        .Timeout(id) if id == RETURNED + s.generation => {
+            s.closed()
+            focus_in_place(mut cmds, origin.button())
+        }
+        .Resize(STAGE_SIZE, size) => {
+            // Without a size, the browser itself has closed the dialog, as Back does on Android.
+            if size.width == 0.0 {
+                s.closed()
+                return true
+            }
+            s.stage = Point { x: size.width, y: size.height }
+            s.limit()
+        }
+        .Resize(PAPER_SIZE, size) => {
+            s.paper = Point { x: size.width, y: size.height }
+            s.limit()
+        }
+        .Measure(LINE_RECT, r) => {
+            s.line_height = r.height
+            return false
+        }
+        .Measure(STORY_RECT, r) => {
+            if s.line_height == 0.0 { return false }
+            s.pen = .Some(Pen { lines: std.f64.max(1.0, std.f64.round(r.height / s.line_height)) })
+            cmds.raf(PEN_FRAME)
+        }
+        .Frame(PEN_FRAME, frame) => {
+            let .Some(pen) = s.pen else { return false }
+            let began = pen.began ?? frame.now_ms
+            let progress = (frame.now_ms - began - PEN_DELAY_MS) / PEN_MS
+            if progress >= 1.0 {
+                s.pen = .None
+            } else {
+                s.pen = .Some(Pen { began: .Some(began), progress: std.f64.max(0.0, progress), ..pen })
+                cmds.raf(PEN_FRAME)
+            }
+        }
+        _ => { return false }
+    }
+    true
+}
+
+/// Shows the finished lines and the part of the current line up to the pen.
+priv fn Pen.clip(p: Pen) -> str {
+    let written = p.progress * p.lines
+    let line = std.f64.floor(written)
+    let edge = decimal((written - line) * 100.0)
+    let top = decimal(line * 100.0 / p.lines)
+    let bottom = decimal((line + 1.0) * 100.0 / p.lines)
+    "clip-path:polygon(0 0,100% 0,100% $top%,$edge% $top%,$edge% $bottom%,0 $bottom%)"
+}
+
+priv fn Viewer.style(s: Viewer) -> str {
+    let place = "transform:translate(${decimal(s.x)}px,${decimal(s.y)}px) perspective(1100px) rotateX(${decimal(s.rx)}deg) rotateY(${decimal(s.ry)}deg) scale(${decimal(s.scale)})"
+    if s.spot.is_empty() { place } else { "$place;--spot:${s.spot}" }
+}
+
+/// `stamp` is the picked up stamp's position in `STAMPS`.
+pub fn Viewer.draw(s: Viewer, stamp: Option<u64>, mut v: web.View<DeskMsg>) {
+    v.dialog { v =>
+        v.key("viewer-${s.generation}")
+        v.id("viewer")
+        v.class("viewer")
+        v.aria("describedby", "gestures")
+        // Lets a click on the background keep the focus, and with it the keys, in the dialog.
+        v.tabindex("-1")
+        if stamp is .Some(i) { v.aria_label("${STAMPS[i].name}, India ${STAMPS[i].year}") }
+        v.on_keydown(.Viewer(.Key))
+        v.span { v =>
+            v.class("sr")
+            v.id("gestures")
+            v.text("Drag or use arrow keys to tilt. Tap the stamp, pinch, scroll or use plus and minus to zoom. Drag to pan while zoomed. Press Escape or tap outside to put it back.")
+        }
+        v.div { v =>
+            v.class("stage")
+            v.on_pointer_down(.Viewer(.Down))
+            v.on_pointer_move(.Viewer(.Move))
+            v.on_pointer_up(.Viewer(.Up))
+            v.on_pointer_cancel(.Viewer(.Cancel))
+            v.on_lost_pointer_capture(.Viewer(.Lost))
+            v.on_wheel(.Viewer(.Wheel))
+            v.div { v =>
+                v.class(match s.motion {
+                    .Still => "specimen",
+                    .Lifting => "specimen lifting",
+                    .Returning => if s.spot.is_empty() { "specimen" } else { "specimen returning" },
+                })
+                v.style_attr(s.style())
+                v.on_pointer_down(.Viewer(.PaperDown))
+                v.div { v =>
+                    v.class(if s.reversed { "turn reversed" } else { "turn" })
+                    v.div { v =>
+                        v.class("obverse")
+                        if stamp is .Some(i) { stamp_print(mut v, i, false) }
+                    }
+                    v.div { v =>
+                        v.class("story stamp-print")
+                        v.aria("hidden", if s.reversed { "false" } else { "true" })
+                        if stamp is .Some(i) { v.style_attr("--ratio:${STAMPS[i].ratio}") }
+                        v.div { v =>
+                            v.span { v =>
+                                v.class("line")
+                                v.aria_hidden()
+                                v.text("A")
+                            }
+                            v.strong { v =>
+                                if stamp is .Some(i) { v.text("${STAMPS[i].name} · ${STAMPS[i].year}") }
+                            }
+                            v.p { v =>
+                                if s.pen is .Some(pen) { v.style_attr(pen.clip()) }
+                                if stamp is .Some(i) { v.text(STAMPS[i].story) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        v.div { v =>
+            v.class("tools")
+            v.button { v =>
+                v.type_attr("button")
+                v.data("turn", "")
+                v.aria("pressed", if s.reversed { "true" } else { "false" })
+                v.on_click(.Viewer(.Turn))
+                v.text("↻ Flip")
+            }
+            v.button { v =>
+                v.type_attr("button")
+                v.data("close", "")
+                v.aria_label("Close stamp")
+                v.on_click(.Viewer(.Close))
+                v.text("×")
+            }
+        }
+    }
+}
+
+/// An invisible copy of the stage and the stamp on it, without the stamp's transforms. It has a
+/// size only while a dialog is open. The runtime never lets go of an element whose size it
+/// reports, so this one stays while the dialogs come and go.
+pub fn sizer<M>(mut v: web.View<M>, ratio: str) {
+    let _ = v.open("div")
+    v.class("sizer")
+    let _ = v.open("span")
+    v.style_attr("--ratio:$ratio")
+    v.close()
+    v.close()
+}
+
+/// A stamp with its perforated edge. While the viewer holds it, its place stays empty.
+pub fn stamp_print<M>(mut v: web.View<M>, stamp: u64, lifted: bool) {
+    let hidden = if lifted { ";visibility:hidden" } else { "" }
+    let _ = v.open("span")
+    v.class("stamp-print")
+    v.style_attr("--ratio:${STAMPS[stamp].ratio}$hidden")
+    let _ = v.open("img")
+    v.src("/visuals/postage/${STAMPS[stamp].id}.avif")
+    v.alt("")
+    v.attr("draggable", "false")
+    // Most stamps start out hidden, so the page's own pictures load first.
+    v.attr("fetchpriority", "low")
+    v.data("id", "${STAMPS[stamp].id}")
+    v.close()
+    v.close()
+}

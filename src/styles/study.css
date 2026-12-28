@@ -1,0 +1,13 @@
+/* A case study and its figure. */
+.study {width:min(100%,48rem);margin:clamp(2rem,3.3vw,4rem) auto 3rem;}
+.study {
+  header {margin:2rem 0;}
+  .topic {font:600 1.7rem/1.2 Caveat,cursive;color:var(--rust);margin-bottom:.5em}
+  header h1 {font-size:clamp(2.25rem,4.2vw,3.6rem);text-wrap:balance}
+  .intro {max-width:58ch;font-size:clamp(1.05rem,2vw,1.24rem);margin-top:1.2em;text-wrap:pretty;}
+  .story {max-width:39rem;margin:2.6rem auto;font-size:clamp(1.03rem,1.4vw,1.17rem);line-height:1.65;text-wrap:pretty;}
+  section {margin-bottom:1.85rem;}
+  .story h2 {font-size:1.45em;margin-bottom:.38em}
+  .links {display:flex;gap:1.5em;font-size:.92em}
+  .links a {text-decoration:underline;text-underline-offset:.25em}
+}

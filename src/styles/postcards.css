@@ -1,0 +1,80 @@
+/* Postcards that are dealt onto the page and flip over. */
+.spread { margin:2.4rem 0 3.4rem; }
+.deck { display:grid; grid-template-columns:repeat(3,1fr); width:min(100%,82rem); margin:0 auto; }
+/* The section takes the height that is left, and the cards scale to fit it.
+   Tilt included, the deck is about .315 times as tall as it is wide. */
+@media(width>=56rem) and (height>=32rem) and (min-aspect-ratio:1/1) {
+  .spread { flex:1; min-height:0; display:grid; align-items:center; container-type:size; margin:clamp(1.2rem,4svh,3rem) 0 0; }
+  .deck { width:min(94cqw,82rem,(100cqh - 1.8rem)/.32); margin-bottom:1.8rem; }
+}
+.deck article { position:relative; container-type:inline-size; aspect-ratio:1.25; width:102%; margin-left:-1%; rotate:var(--angle); translate:0 var(--drop,0%); transition:scale .25s var(--ease-out); }
+.deck article:first-child { --angle:-7deg; --drop:7%; }
+.deck article:nth-child(2) { --angle:1.5deg; }
+.deck article:last-of-type { --angle:7deg; --drop:8%; }
+.deck article:focus-within,.deck article:has(.back:not([inert])) {z-index:2}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .deck article:hover { z-index:3; scale:1.035; }
+  .deck article:hover .face { box-shadow:0 2px 3px #37291840,0 18px 34px #59361940; }
+}
+.face { position:absolute; inset:0; padding:3.2cqi; background:#fffaf0 url('/visuals/paper-grain.svg'); background-blend-mode:soft-light; box-shadow:0 1px 1px #58371663,0 4px 7px #4e32162b,0 15px 27px #4e321622; backface-visibility:hidden; transform:perspective(900px) rotateY(0); transition:transform .46s var(--ease-in-out),box-shadow .25s var(--ease-out); }
+.face[inert] { visibility:hidden; transition:transform .46s var(--ease-in-out),visibility 0s .23s; transform:perspective(900px) rotateY(180deg); }
+.back[inert] {transform:perspective(900px) rotateY(-180deg)}
+.picture { display:block; width:100%; height:60cqi; margin-bottom:2.8cqi; }
+.split { display:grid; grid-template-columns:repeat(3,1fr); gap:1.6cqi; }
+.split .picture { background-size:180cqi 120cqi; }
+.split [data-art=typewriter] { background-position:-121cqi -60cqi; }
+.split [data-art=laptop] { background-position:-13cqi 0; }
+.split [data-art=computer] { background-position:-117cqi 0; }
+.face a { display:block; font:620 8.4cqi/1.12 Fraunces,serif; letter-spacing:-.04em; }
+.face strong { display:block; font-weight:inherit; }
+.face [data-flip] { position:absolute; right:3cqi; bottom:2.2cqi; font:500 9cqi/1 system-ui; color:var(--rust); width:15cqi; height:14cqi; min-width:30px; }
+.deck article:first-child [data-flip] { right:5.5cqi; }
+/* A larger area to tap than the arrow itself. */
+.face [data-flip]::after { content:''; position:absolute; inset:-.8rem -.3rem -.1rem -.6rem; }
+.back {display:flex; flex-direction:column; justify-content:space-between; padding:4cqi}
+.back .postage { align-self:end; margin-right:1cqi; rotate:4deg; }
+.back p { font:540 7.4cqi/1.04 Caveat,cursive; color:#233e55; text-wrap:pretty; }
+/* The cards are dealt from below the screen onto a pile, then slide off it one by one.
+   --left and --top point from a card to the first one, in shares of the card's own size. */
+@media(prefers-reduced-motion:no-preference){
+  .deck article {animation:deal-1 1.12s .17s linear backwards; --left:0%; --top:0%; --start:97.06%;}
+  .deck article:nth-child(2) {animation-name:deal-2; --left:-98.04%;}
+  .deck article:nth-child(3) {animation-name:deal-3; --left:-196.08%;}
+  /* A card that has the focus must be in place, and going back to the page shows it as it was left. */
+  .deck article:is(:focus-within,.placed), .deck:has(.seen:checked) article {animation:none}
+  @keyframes deal-1 {
+    0% {translate:calc(var(--left) + var(--start)) calc(var(--top) + 100vh); rotate:-3deg; animation-timing-function:cubic-bezier(.18,.78,.24,1)}
+    40% {translate:var(--left) calc(var(--top) + 10%); rotate:-8deg}
+    43% {translate:var(--left) calc(var(--top) + 10%); rotate:-8deg; animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+    80% {translate:0 -4%; rotate:var(--angle)}
+  }
+  @keyframes deal-2 {
+    0% {translate:calc(var(--left) + var(--start)) calc(var(--top) + 100vh); rotate:-3deg; animation-timing-function:cubic-bezier(.18,.78,.24,1)}
+    40% {translate:calc(var(--left) + 3px) calc(var(--top) + 10% - 3px); rotate:-6deg}
+    47.6% {translate:calc(var(--left) + 3px) calc(var(--top) + 10% - 3px); rotate:-6deg; animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+    83% {translate:0 -4%; rotate:var(--angle)}
+  }
+  @keyframes deal-3 {
+    0% {translate:calc(var(--left) + var(--start)) calc(var(--top) + 100vh); rotate:-3deg; animation-timing-function:cubic-bezier(.18,.78,.24,1)}
+    40% {translate:calc(var(--left) + 6px) calc(var(--top) + 10% - 6px); rotate:-4deg}
+    52.2% {translate:calc(var(--left) + 6px) calc(var(--top) + 10% - 6px); rotate:-4deg; animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+    86% {translate:0 -4%; rotate:var(--angle)}
+  }
+}
+@media(width<40rem),(aspect-ratio<1/1) {
+  .deck {grid-template-columns:1fr; width:min(100%,34rem); }
+  .deck article:nth-child(n) {--drop:0%;--angle:-4deg;width:68%;margin:0}
+  .deck article:nth-child(even) {--angle:4deg;margin:4% 0 5% auto}
+  .deck article {--start:23.53%}
+  .deck article:nth-child(2) {--left:-47.06%; --top:-107.35%}
+  .deck article:nth-child(3) {--left:0%; --top:-216.54%}
+}
+/* Remembers, across Back and Forward, that the cards were already dealt. */
+.seen {display:none}
+
+/* The stamp on the back of a card, with its postmark. */
+.postage { position:relative; font-size:max(19cqi,2.05rem); cursor:zoom-in; transition:transform .2s var(--ease-out); }
+.postage:hover, .postage:focus-visible {transform:rotate(-7deg) scale(1.12)}
+.postage [data-print] {display:block}
+.postage svg { position:absolute; height:.87em; top:23%; right:32%; rotate:-13deg; fill:none; stroke:#352d25; stroke-width:1.7; opacity:.74; pointer-events:none; }
+.postage text { text-anchor:middle; font:700 14px 'Sometype Mono',monospace; stroke:none; fill:#352d25; letter-spacing:1px; }

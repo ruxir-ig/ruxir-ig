@@ -1,0 +1,355 @@
+namespace sakuga
+
+pub fn lab_draw(s: LabState, mut v: web.View<LabMsg>) {
+    v.div { v =>
+        v.class("lab")
+        v.on_wheel(.Wheel)
+        v.span { v => v.class("gecko-probe"); v.aria_hidden() }
+        v.a("#about") { v => v.class("skip-link"); v.text("Skip to content") }
+        v.div { v =>
+            v.class("sakuga-wrap")
+            v.a("/") { v => v.class("sakuga-back"); v.text("← back to the index") }
+            v.header { v =>
+                v.class("sakuga-head")
+                v.div { v =>
+                    v.h1 { v => v.class("sakuga-title"); v.text("Sakuga") }
+                    v.p { v =>
+                        v.class("sakuga-lede")
+                        v.text("Twelve ordinary controls that refuse to behave like ordinary controls. Springs give them squash and overshoot; a single canvas over the page draws the smoke, impact bursts, splashes and slashes — with the lettering to match. Press, drag, flip, type.")
+                    }
+                }
+                v.div { v =>
+                    v.class("sakuga-themes")
+                    v.role("group")
+                    v.aria_label("Effect palette")
+                    for original in [false, true] {
+                        v.button { v =>
+                            v.class("sakuga-theme")
+                            v.type_attr("button")
+                            v.attr("data-theme", if original { "original" } else { "ink" })
+                            v.aria("pressed", "${original == s.fx.original}")
+                            v.on_click(.Theme(original))
+                            v.text(if original { "Original" } else { "Ink" })
+                        }
+                    }
+                }
+            }
+            v.main_el { v =>
+                v.id("about")
+                v.class("sakuga-grid")
+                card(mut v, s, PRIMARY, name: "primary", kind: "button", title: "Primary button",
+                     how: "Press it. The page throws an impact frame.")
+                card(mut v, s, SECONDARY, name: "secondary", kind: "button", title: "Secondary button",
+                     how: "A quieter squash, for the smaller decisions.")
+                card(mut v, s, TOGGLE, name: "toggle", kind: "toggle", title: "Toggle",
+                     how: "Flip it. The knob smears, then splashes.")
+                card(mut v, s, SLIDER, name: "slider", kind: "slider", title: "Slider",
+                     how: "Drag fast and let go while it is still moving.")
+                card(mut v, s, CHECK, name: "checkbox", kind: "checkbox", title: "Checkbox",
+                     how: "Tick it. Two crescents swing round and the tick draws itself.")
+                card(mut v, s, RADIO, name: "radio", kind: "radio", title: "Radio",
+                     how: "Pick the other one. A hollow ポン pops up.")
+                card(mut v, s, INPUT, name: "input", kind: "input", title: "Text input",
+                     how: "Focus it and type. Every key kicks up dust.")
+                card(mut v, s, TABS, name: "tabs", kind: "tabs", title: "Tabs",
+                     how: "Pick another tab, or use the arrow keys.")
+                card(mut v, s, PROGRESS, name: "progress", kind: "progress", title: "Progress",
+                     how: "A storm cloud rides the bar. Click to replay the load.")
+                card(mut v, s, RATING, name: "rating", kind: "rating", title: "Rating",
+                     how: "Give it five.")
+                card(mut v, s, SAVE, name: "toast", kind: "toast", title: "Toast",
+                     how: "Press Save. It streaks in as a smear.")
+                card(mut v, s, HELP, name: "tooltip", kind: "tooltip", title: "Tooltip",
+                     how: "Hover, focus or tap the button.")
+            }
+            v.p { v =>
+                v.class("sakuga-note")
+                v.text("Components by ")
+                v.a("https://github.com/finktheartist/sakuga-vfx") { v =>
+                    v.attr("target", "_blank")
+                    v.attr("rel", "noopener noreferrer")
+                    v.text("finktheartist/sakuga-vfx")
+                }
+                v.text(". Ported to Blood. The controls use ")
+                v.code { v => v.text("--sk-*") }
+                v.text(" colour variables. Switch between Ink and Original to change the controls and drawings together. Effects render on one fixed canvas and switch off under ")
+                v.code { v => v.text("prefers-reduced-motion") }
+                v.text(".")
+            }
+        }
+        v.canvas { v => v.class("sakuga-fx"); v.aria_hidden() }
+    }
+}
+
+priv struct Card { name: str, kind: str, title: str, how: str }
+
+priv fn card(mut v: web.View<LabMsg>, s: LabState, id: u64, copy: Card) {
+    v.section { v =>
+        v.class(if id == PROGRESS { "sakuga-card sakuga-card--wide" } else { "sakuga-card" })
+        v.attr("data-card", copy.name)
+        v.div { v =>
+            v.class("sakuga-card__head")
+            v.h2 { v => v.class("sakuga-card__title"); v.text(copy.title) }
+            v.span { v => v.class("sakuga-card__tag"); v.text("<sakuga-${copy.kind}>") }
+        }
+        v.p { v => v.class("sakuga-card__how"); v.text(copy.how) }
+        v.div { v =>
+            v.class(if id == SAVE { "sakuga-card__stage sakuga-card__stage--row" } else { "sakuga-card__stage" })
+            v.div { v =>
+                v.class(if id == SAVE { "sk sk-button" } else { "sk sk-${copy.kind}" })
+                v.id("sk-$id")
+                if id == PRIMARY || id == RATING || id == PROGRESS {
+                    v.canvas { v => v.class("back"); v.aria_hidden() }
+                }
+                if id == PRIMARY || id == SECONDARY || id == SAVE { action(mut v, s, id) }
+                else if id == TOGGLE {
+                    v.button { v =>
+                        v.type_attr("button")
+                        v.class("tog")
+                        v.role("switch")
+                        v.attr("part", "switch")
+                        v.aria("checked", "${s.toggle}")
+                        v.aria_label("Notifications")
+                        v.on_click(.Activate(id))
+                        v.span { v => v.class("sheet"); v.aria_hidden() }
+                    }
+                }
+                else if id == SLIDER { slider_view(mut v, s) }
+                else if id == CHECK || id == RADIO { choices(mut v, s, id) }
+                else if id == INPUT { field_view(mut v, s) }
+                else if id == TABS { tabs_view(mut v, s) }
+                else if id == PROGRESS { progress_view(mut v, s) }
+                else if id == RATING { stars_view(mut v, s) }
+                else { help_view(mut v, s) }
+            }
+            if id == SAVE { toast_view(mut v, s) }
+        }
+        v.p { v =>
+            v.class("sakuga-card__said")
+            v.aria("live", "polite")
+            if !s.said[id].is_empty() { v.text(s.said[id]) }
+        }
+    }
+}
+
+priv fn squash_bindings(mut v: web.View<LabMsg>, s: LabState, id: u64) {
+    v.type_attr("button")
+    v.attr("part", "button")
+    v.on_pointer_down(.Press(id))
+    v.on_pointer_up(.Release(id))
+    v.on_pointer_leave(.Release(id))
+    v.on_pointer_cancel(.Release(id))
+    v.on_blur(.Release(id))
+    v.on_click(.Activate(id))
+}
+
+priv fn action(mut v: web.View<LabMsg>, s: LabState, id: u64) {
+    v.bool_attr("data-save", id == SAVE)
+    if id != PRIMARY { v.attr("variant", "secondary") }
+    v.button { v =>
+        squash_bindings(mut v, s, id)
+        v.class(if id != PRIMARY { "btn alt" } else if s.impact < 0.19 { "btn inv" } else { "btn" })
+        v.text(if id == PRIMARY { "Confirm" } else if id == SAVE { "Save" } else { "Cancel" })
+        if id == PRIMARY {
+            v.svg("0 0 24 18") { v =>
+                v.class("ok")
+                v.aria_hidden()
+                v.svg_path("M3 9.5l6 6L21 2.5")
+            }
+        }
+    }
+}
+
+priv fn tick_icon(mut v: web.View<LabMsg>) {
+    v.svg("0 0 20 20") { v => v.aria_hidden(); v.svg_path("M3.5 10.5l4.5 4.5 8.5-10") }
+}
+
+priv fn choices(mut v: web.View<LabMsg>, s: LabState, id: u64) {
+    let radio = id == RADIO
+    if radio {
+        v.role("radiogroup")
+        v.aria_label("Plan")
+        v.attr("part", "group")
+    }
+    for i in 0u64..(if radio { 2u64 } else { 1u64 }) {
+        v.label { v =>
+            v.attr("part", if radio { "option" } else { "label" })
+            v.input { v =>
+                if radio {
+                    v.type_attr("radio")
+                    v.attr("name", "plan")
+                    v.attr("value", if i == 0 { "a" } else { "b" })
+                    v.checked_prop(s.radio_b == (i == 1))
+                } else {
+                    v.type_attr("checkbox")
+                    v.checked_prop(s.checked)
+                }
+                v.on_change(.Change(id))
+            }
+            v.span { v =>
+                let part = if radio { "dot" } else { "box" }
+                v.class(part)
+                v.attr("part", part)
+                if !radio { tick_icon(mut v) }
+            }
+            v.text(if !radio { "Remember me" } else if i == 0 { "Option A" } else { "Option B" })
+        }
+    }
+}
+
+priv fn field_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.input { v =>
+        v.type_attr("text")
+        v.attr("part", "input")
+        v.attr("placeholder", "Type something")
+        v.aria_label("Text")
+        v.attr("autocomplete", "off")
+        v.disabled(!s.ready)
+        v.on_focus(.Focus)
+        v.on_input(.Change(INPUT))
+    }
+    v.span { v =>
+        v.aria_hidden()
+        v.class("mirror")
+        if !s.prefix.is_empty() { v.text(s.prefix) }
+    }
+}
+
+priv fn slider_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.div { v =>
+        v.class("sld")
+        v.attr("part", "slider")
+        v.div { v => v.class("trk"); v.el("i") { _v => () } }
+        v.span { v => v.class("val"); v.aria_hidden(); v.text("${s.slider.value}%") }
+        v.span { v => v.class("th"); v.attr("part", "thumb") }
+        v.input { v =>
+            v.type_attr("range")
+            v.attr("min", "0")
+            v.attr("max", "100")
+            v.attr("step", "1")
+            v.attr("value", "30")
+            v.aria_label("Volume")
+            v.disabled(!s.ready)
+            v.on_input(.Change(SLIDER))
+            v.on_change(.Change(SLIDER))
+        }
+    }
+}
+
+priv fn tab_name(i: u64) -> str { if i == 0 { "Home" } else if i == 1 { "Profile" } else { "Settings" } }
+
+priv fn tabs_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.div { v =>
+        v.class("tabs")
+        v.role("tablist")
+        v.attr("part", "tabs")
+        v.aria_label("Sections")
+        v.span { v => v.class("ind"); v.attr("part", "indicator") }
+        for i in 0u64..3 {
+            v.button { v =>
+                v.type_attr("button")
+                v.id("tab-$i")
+                v.attr("part", "tab")
+                v.role("tab")
+                v.aria("selected", "${s.tabs.selected == i}")
+                v.tabindex(if s.tabs.selected == i { "0" } else { "-1" })
+                v.attr("data-value", tab_name(i))
+                v.on_click(.PickTab(i))
+                v.on_keydown(.TabKey(i))
+                v.text(tab_name(i))
+            }
+        }
+    }
+}
+
+priv fn stars_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.div { v =>
+        v.class("stars")
+        v.role("radiogroup")
+        v.attr("part", "stars")
+        v.aria_label("Rating")
+        for i in 1u64..=5 {
+            v.button { v =>
+                v.type_attr("button")
+                v.id("star-$i")
+                v.role("radio")
+                v.attr("part", "star")
+                v.class(if i <= s.rating.lit { "lit" } else { "" })
+                v.aria("checked", "${i == s.rating.score}")
+                v.tabindex(if i == std.num.max(1u64, s.rating.score) { "0" } else { "-1" })
+                v.aria_label(if i == 1 { "1 star" } else { "$i stars" })
+                v.on_click(.Rate(i))
+                v.on_keydown(.RateKey)
+                v.svg("0 0 24 24") { v =>
+                    v.aria_hidden()
+                    v.svg_path("M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z")
+                }
+            }
+        }
+    }
+}
+
+priv fn progress_view(mut v: web.View<LabMsg>, s: LabState) {
+    let n = (s.progress.p * 100.0).to_u64()
+    v.attr("demo", "")
+    v.div { v =>
+        v.class("prog")
+        v.role("progressbar")
+        v.attr("part", "progress")
+        v.aria_label("Loading")
+        v.aria("valuemin", "0")
+        v.aria("valuemax", "100")
+        v.aria("valuenow", "$n")
+        v.on_click(.Activate(PROGRESS))
+        v.div { v => v.class("bar"); v.attr("part", "bar"); v.el("i") { _v => () } }
+        v.span { v =>
+            v.class("pct")
+            v.attr("part", "label")
+            v.text(if s.progress.done > 0.0 { "Complete ✓" } else { "$n%" })
+        }
+    }
+}
+
+priv fn toast_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.div { v =>
+        v.class("sk sk-toast")
+        v.div { v =>
+            v.class(if s.toast.phase == 0 { "toast" } else { "toast on" })
+            v.attr("part", "toast")
+            v.span { v => v.class("ic"); v.aria_hidden(); tick_icon(mut v) }
+            v.span { v =>
+                v.class("msg")
+                v.role("status")
+                if s.toast.phase > 0 { v.text("Saved successfully!") }
+            }
+            v.button { v =>
+                v.type_attr("button")
+                v.attr("part", "close")
+                v.class("x")
+                v.aria_label("Dismiss")
+                v.on_click(.Dismiss)
+                v.text("✕")
+            }
+        }
+    }
+}
+
+priv fn help_view(mut v: web.View<LabMsg>, s: LabState) {
+    v.div { v =>
+        v.class("tip")
+        v.role("tooltip")
+        v.id("sk-tip")
+        v.attr("part", "tip")
+        v.text("Helpful hint!")
+    }
+    v.button { v =>
+        squash_bindings(mut v, s, HELP)
+        v.class("help")
+        v.aria("describedby", "sk-tip")
+        v.aria_label("Help")
+        v.on_pointer_enter(.Hint)
+        v.on_focus(.Hint)
+        v.on_keydown(.HintKey)
+        v.text("?")
+    }
+}

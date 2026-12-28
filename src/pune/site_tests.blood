@@ -1,0 +1,59 @@
+namespace pune
+
+test "dates are written out" {
+    assert long_date("2026-12-04") == "4 December 2026"
+    assert long_date("2026-13-04") == "2026-13-04"
+    assert long_date("soon") == "soon"
+}
+
+test "the slider's days match the calendar" {
+    assert day_label(0) == "1 Jan 2024"
+    assert day_label(FIRST_DAY) == "21 Jan 2024"
+    assert day_label(59) == "29 Feb 2024"
+    assert day_label(SWITCH_DAY) == "15 Mar 2024"
+    assert day_label(LAST_DAY) == "28 May 2024"
+}
+
+test "an island finds its files in the boot text" {
+    let b = Boot.parse("about\na.webp /assets/a.1.webp\na.webp-560 /assets/b.2.webp")
+    assert b.page == "about"
+    assert b.url("a.webp") == "/assets/a.1.webp"
+    assert b.url("a.webp-560") == "/assets/b.2.webp"
+    assert b.url("missing") == ""
+    assert Boot.parse("").page == ""
+}
+
+test "every project has a link and every postcard a page" {
+    for p in projects() { assert !project_href(p.id).is_empty() }
+    assert postcards().len() == 6
+    for c in postcards() { assert c.path.starts_with("/") && c.path.ends_with("/") }
+}
+
+test "a rotated print's width comes back from its bounding box" {
+    let w: f64 = 300.0
+    let h: f64 = 200.0
+    for degrees in [0.0f64, 3.0f64, -5.0f64] {
+        let a = std.f64.abs(degrees) * std.f64.PI / 180.0
+        let box_w = w * std.f64.cos(a) + h * std.f64.sin(a)
+        let box_h = w * std.f64.sin(a) + h * std.f64.cos(a)
+        assert std.f64.abs(unrotated_width(box_w, box_h, degrees) - w) < 0.001
+    }
+}
+
+test "decimals are short and keep their sign" {
+    for (x, text) in [
+        (0.0f64, "0"), (-3.5f64, "-3.5"), (12.0f64, "12"), (0.05f64, "0.05"), (1.0f64 / 3.0, "0.333333"),
+        (-0.0000001f64, "0"), (2.9999999f64, "3"), (123456.75f64, "123456.75"),
+    ] {
+        assert decimal(x) == text
+    }
+}
+
+test "the patched framework reads numbers like the standard library" {
+    for text in ["0", "-0.5", "390", "1234.5678901234567", "-17.299999237060547", "1.5e-7", "-2e+21", "1766899999999.9"] {
+        let read = web.Rect.parse(text).left
+        let exact = std.num.parse_f64(text)?
+        assert std.f64.abs(read - exact) <= std.f64.abs(exact) * 1e-14
+    }
+    assert web.Rect.parse("").left == 0.0
+}

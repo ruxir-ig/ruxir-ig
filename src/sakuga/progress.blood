@@ -1,0 +1,232 @@
+namespace sakuga
+
+priv struct Progress {
+    p: f32 = 0.0
+    goal: f32 = 0.0
+    done: f32 = 0.0
+    said: bool = false
+    speed: f32 = 0.0
+    acc: f32 = 0.0
+    seed: u32 = 0
+    lift: [Spring; 5] = [spring(0.0, 70.0, 7.0); 5]
+    size: Spring = spring(0.0, 90.0, 13.0)
+    lag: Spring = spring(0.0, 120.0, 16.0)
+    check: Spring = spring(0.0, 260.0, 13.0)
+    tag: Spring = spring(1.0, 500.0, 13.0)
+    rest: Spring = spring(0.0, 160.0, 14.0)
+}
+
+priv fn reset_progress(mut b: Progress) {
+    b.p = 0.0
+    b.goal = 0.0
+    b.done = 0.0
+    b.said = false
+}
+
+priv fn finish(mut f: Fx, c: Rect) {
+    let r = c.x + c.w * 0.5
+    emit(mut f, r - 74.0, c.y, 0.5, 0.0, .Bar, .Burst(92.0, 15))
+    emit(mut f, r - 60.0, c.y, 0.3, 0.0, .Front, .Burst(40.0, 13))
+    shards(mut f, r - 60.0, c.y, n: 11, speed: 270.0, size: 7.0, life: 0.9, arc: 6.28)
+    for i in 0u64..7 {
+        let a = i.to_f32() / 7.0 * 6.28 + rnd(mut f.seed, 0.0, 0.5)
+        let size = rnd(mut f.seed, 8.0, 13.0)
+        let life = rnd(mut f.seed, 0.6, 1.0)
+        puff(mut f, r - 70.0 + cos(a) * 70.0, c.y + sin(a) * 34.0,
+             size: size, n: 4, vx: cos(a) * 46.0, vy: sin(a) * 30.0 - 8.0, life: life)
+    }
+    sfx(mut f, .Don, c.x - 26.0, c.y - 81.0, 170.0, -0.12, 1.05)
+}
+
+priv fn wisps(mut f: Fx, lead: f32, top: f32, p: f32, speed: f32) {
+    let size = 10.0 + 25.0 * std.f32.sqrt(p)
+    if rnd(mut f.seed, 0.0, 1.0) < 0.5 {
+        let x = lead - size * rnd(mut f.seed, 0.9, 1.6)
+        let y = top - size * rnd(mut f.seed, 0.1, 0.9)
+        let radius = rnd(mut f.seed, 3.0, 5.5) + p * 3.0
+        let vx = -rnd(mut f.seed, 40.0, 90.0)
+        let vy = rnd(mut f.seed, -12.0, 4.0)
+        let life = rnd(mut f.seed, 0.4, 0.7)
+        puff(mut f, x, y, size: radius, n: 2, vx: vx, vy: vy, life: life)
+    } else {
+        let y = top - size * rnd(mut f.seed, 0.2, 1.3)
+        lines(mut f, lead - size * 1.4, y, n: 1, len: 30.0 + speed * 160.0, spread: 3.0)
+    }
+    if rnd(mut f.seed, 0.0, 1.0) < 0.16 {
+        ticks(mut f, lead + size * 1.1, top - size * 1.5, dir: -0.7, len: 8.0, life: 0.35)
+    }
+}
+
+priv fn progress_frame(mut b: Progress, mut f: Fx, c: Rect, visible: bool, t: f32, dt: f32,
+                      mut cmds: web.Cmds<LabMsg>) -> bool {
+    let was = b.p
+    if b.done == 0.0 {
+        b.goal = unit(b.goal + dt * (0.14 + 0.115 * sin(t * 2.1) + 0.07 * sin(t * 4.7)))
+        if b.p < b.goal { b.p = min(b.goal, b.p + dt * max(0.12, min(0.9, (b.goal - b.p) * 3.0))) }
+    }
+    if dt > 0.0 { b.speed += ((b.p - was) / dt - b.speed) * min(1.0, dt * 8.0) }
+    let l = c.x - c.w * 0.5
+    let top = c.y - 19.0
+    if b.done == 0.0 && visible && !f.calm {
+        if b.p > 0.06 && b.speed > 0.02 {
+            b.acc += dt * (4.0 + b.speed * 60.0)
+            while b.acc > 1.0 {
+                b.acc -= 1.0
+                wisps(mut f, l + 4.0 + (c.w - 8.0) * b.p, top, b.p, b.speed)
+            }
+        }
+        if !b.said && b.p > 0.3 && b.p < 0.9 {
+            b.said = true
+            sfx(mut f, .Gogo, c.x - 34.0, top - 66.0, 150.0, -0.1, 2.9)
+            ticks(mut f, c.x + 52.0, top - 84.0, dir: -0.5, n: 2, len: 10.0, life: 0.6)
+            ticks(mut f, l + 8.0, top - 40.0, dir: PI + 0.3, n: 2, len: 10.0, life: 0.6)
+        }
+    }
+    if b.done == 0.0 && b.p >= 1.0 {
+        b.done = t
+        if visible && !f.calm { finish(mut f, c) }
+        b.tag.x = 1.5
+    } else if b.done > 0.0 && t - b.done > 3.6 { reset_progress(mut b) }
+    let n = (b.p * 100.0).to_u64()
+    let changed = n != (was * 100.0).to_u64()
+    if changed && n % 5 == 0 && b.done == 0.0 { b.tag.x = 1.1 }
+    if moving(b.tag) {
+        let sc = step(mut b.tag, dt)
+        cmds.set_style_sel(".pct", "transform", "skewX(-12deg) scale($sc)")
+    }
+    if was != b.p { cmds.set_style_sel(".prog", "--v", "${b.p}") }
+    changed
+}
+
+priv fn ground(mut g: web.Canvas2d, p: Palette, mut b: Progress, c: Rect, lead: f32, gy: f32, t: f32, dt: f32) {
+    let l = c.x - c.w * 0.5
+    let reach = if b.done > 0.0 { 1.0f32 } else { unit(b.p * 1.25) }
+    let end = l + 10.0 + (c.w - 20.0) * reach
+    if reach > 0.02 {
+        g.begin_path()
+        g.move_to(l + 10.0, gy)
+        g.line_to(end, gy)
+        let x = l + 26.0
+        while x < end - 6.0 {
+            g.move_to(x, gy)
+            g.line_to(x + 3.0, gy - 4.0)
+            g.move_to(x + 5.0, gy)
+            g.line_to(x + 6.5, gy - 2.5)
+            x += 37.0
+        }
+        stroke(mut g, p.line, 1.4)
+    }
+    let locations = [0.14f32, 0.31, 0.5, 0.69, 0.87]
+    let seed = b.seed
+    for i in 0u64..5 {
+        let u = locations[i]
+        let x = l + c.w * u
+        let size = rnd(mut seed, 3.4, 5.6)
+        let ph = rnd(mut seed, 0.0, 6.28)
+        let rot = rnd(mut seed, -0.5, 0.5)
+        b.lift[i].to = if b.done == 0.0 && lead > x - 16.0 { 1.0 } else { 0.0 }
+        let up = step(mut b.lift[i], dt)
+        if reach < u - 0.04 && up < 0.01 { continue }
+        let y = gy - size * 0.7 - up * (7.0 + size * 1.5) + sin(t * 3.0 + ph) * 2.0 * up
+        g.save()
+        g.translate(x, y)
+        g.rotate(rot + up * sin(t * 2.0 + ph) * 0.5)
+        crystal(mut g, p, seed, size, true)
+        g.restore()
+        if up > 0.15 && up < 0.9 && b.lift[i].v > 0.6 {
+            g.begin_path()
+            for a in [-1.9f32, -1.57, -1.24] {
+                g.move_to(x + cos(a) * (size + 5.0), y + sin(a) * (size + 5.0))
+                g.line_to(x + cos(a) * (size + 11.0), y + sin(a) * (size + 11.0))
+            }
+            stroke(mut g, p.accent, 2.4)
+        }
+    }
+}
+
+priv fn resting_cloud(mut g: web.Canvas2d, p: Palette, x: f32, y: f32, d: f32, sc: f32, t: f32) {
+    let cs = [
+        Circle { x, y: y - 9.0 * sc, r: 8.0 * sc },
+        Circle { x: x + 8.0 * d, y: y - 6.0 * sc, r: 6.0 * sc },
+        Circle { x: x - 6.0 * d, y: y - 5.0 * sc, r: 5.5 * sc },
+        Circle { x: x + 2.0 * d, y: y - 15.0 * sc, r: 5.5 * sc },
+    ]
+    for i in 0u64..4 { cs[i].r *= 1.0 + sin(t * 3.0 + i.to_f32()) * 0.06 }
+    blob(mut g, p, cs, 1.3, 1.0, 1.0, true)
+    g.begin_path()
+    g.move_to(x + d * 18.0, y - 6.0)
+    g.line_to(x + d * 25.0, y - 6.0)
+    g.move_to(x + d * 19.0, y - 1.5)
+    g.line_to(x + d * 23.0, y - 1.5)
+    stroke(mut g, p.line, 1.4)
+}
+
+priv fn storm(mut g: web.Canvas2d, p: Palette, start: u32, lead: f32, y: f32, size: f32, drag: f32, t: f32) {
+    let lobes: [(f32, f32, f32); 12] = [
+        (0.0, -0.95, 1.0), (0.78, -0.55, 0.74), (-0.72, -0.78, 0.72), (0.36, -1.7, 0.7),
+        (-0.4, -1.62, 0.62), (1.1, -1.32, 0.52), (-1.18, -0.28, 0.52), (0.62, 0.3, 0.5),
+        (-0.86, 0.5, 0.52), (-1.5, 0.82, 0.38), (-2.05, 1.0, 0.24), (0.16, 0.72, 0.4),
+    ]
+    let cs = [Circle { x: 0.0, y: 0.0, r: 0.0 }; 12]
+    let seed = start
+    for i in 0u64..12 {
+        let l = lobes[i]
+        let phase = rnd(mut seed, 0.0, 6.28)
+        let w = rnd(mut seed, 1.4, 2.6)
+        let boil = 1.0 + 0.16 * sin(t * w + phase)
+        let roll = 0.82 + 0.22 * sin(t * 2.6 - i.to_f32() * 0.9)
+        cs[i] = Circle {
+            x: lead + 3.0 + (l.0 + cos(t * w * 0.7 + phase) * 0.1 - drag * 0.8 * max(0.0, -l.1)) * size,
+            y: y - 3.0 + (l.1 + sin(t * w * 0.7 + phase) * 0.1) * size,
+            r: l.2 * size * boil * roll,
+        }
+    }
+    blob(mut g, p, cs, 1.6, 1.0, 1.7, true)
+}
+
+priv fn completion(mut g: web.Canvas2d, p: Palette, c: Rect, sc: f32, t: f32) {
+    g.save()
+    g.translate(c.x + 4.0, c.y - 75.0)
+    g.rotate((1.0 - sc) * -0.5)
+    g.scale(sc, sc)
+    g.line_join(0)
+    g.line_cap(0)
+    g.begin_path()
+    g.move_to(-28.0, 2.0)
+    g.line_to(-8.0, 22.0)
+    g.line_to(30.0, -26.0)
+    stroke(mut g, p.accent, 9.0)
+    g.line_cap(1)
+    g.begin_path()
+    for pair in [(-2.6f32, 58.0f32), (-2.95, 60.0), (-0.35, 56.0), (-0.1, 60.0)] {
+        let a = pair.0
+        let d = pair.1
+        g.move_to(cos(a) * d, sin(a) * d * 0.7)
+        g.line_to(cos(a) * (d + 13.0), sin(a) * (d + 13.0) * 0.7)
+    }
+    stroke(mut g, p.accent, 4.0)
+    g.translate(74.0, 28.0)
+    sparkle(mut g, p, 15.0 * (0.9 + 0.1 * sin(t * 5.0)), true)
+    g.restore()
+}
+
+priv fn paint_progress(mut g: web.Canvas2d, p: Palette, mut b: Progress, c: Rect, t: f32, dt: f32) {
+    let l = c.x - c.w * 0.5
+    let lead = l + 4.0 + (c.w - 8.0) * b.p
+    let gy = c.y + 49.0
+    ground(mut g, p, mut b, c, lead, gy, t, dt)
+    b.rest.to = if b.done > 0.0 { 1.0 } else { 0.0 }
+    let rest = step(mut b.rest, dt)
+    if rest > 0.02 {
+        resting_cloud(mut g, p, l + 34.0, gy, -1.0, rest, t)
+        resting_cloud(mut g, p, l + c.w - 40.0, gy, 1.0, rest, t)
+    }
+    b.size.to = if b.done > 0.0 || b.p < 0.015 { 0.0 } else { 10.0 + 25.0 * std.f32.sqrt(b.p) }
+    b.lag.to = b.speed
+    let size = step(mut b.size, dt)
+    let drag = step(mut b.lag, dt)
+    if size > 0.6 { storm(mut g, p, b.seed, lead, c.y, size, drag, t) }
+    b.check.to = b.rest.to
+    let check = step(mut b.check, dt)
+    if check > 0.02 { completion(mut g, p, c, check, t) }
+}

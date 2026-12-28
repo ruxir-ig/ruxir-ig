@@ -1,0 +1,178 @@
+/// Pages without any interaction: work, the project archive and the blog.
+namespace pune
+
+pub fn work_page() -> web.View<web.NoMsg> {
+    static_page("work") { v =>
+        v.div { v =>
+            v.class("archive")
+            v.style_attr(art(.Switchboard))
+            v.header { v =>
+                v.class("heading")
+                v.div { v =>
+                    v.class("print")
+                    v.div { v => v.class("picture") }
+                }
+                v.h1 { v => v.text("Work") }
+            }
+            for role in move experience() { letter(mut v, role) }
+            v.section { v =>
+                v.class("open-source")
+                v.id("open-source")
+                v.h2 { v => v.text("Open source") }
+                v.ol { v =>
+                    v.class("log")
+                    for c in move contributions() {
+                        v.li { v =>
+                            v.a("https://github.com/${c.path}") { v =>
+                                v.h3 { v => v.text(c.name) }
+                                para(mut v, c.summary)
+                                v.span { v => v.class("status"); v.text("${c.status} ↗") }
+                            }
+                        }
+                    }
+                }
+            }
+            pagination(mut v, "More pages", [
+                Link { label: "← All postcards", href: "/" },
+                Link { label: "About me →", href: "/about/" },
+            ])
+        }
+    }
+}
+
+priv fn letter(mut v: web.View<web.NoMsg>, role: Role) {
+    v.article { v =>
+        v.class("letter")
+        v.p { v => v.class("date"); v.text("${role.period} · Remote") }
+        v.h2 { v => link(mut v, role.href, "${role.org} ↗") }
+        v.strong { v => v.text(role.title) }
+        v.p { v => v.class("lead"); v.text(role.summary) }
+        for h in role.highlights {
+            v.section { v =>
+                v.h3 { v => v.text(h.label) }
+                v.div { v =>
+                    v.text(h.text)
+                    if !h.links.is_empty() {
+                        v.div { v =>
+                            v.class("refs")
+                            for l in h.links { link(mut v, l.href, "${l.label} ↗") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `href` is empty for work that isn't public.
+priv struct ArchiveEntry {
+    title: str
+    href: str = ""
+    description: str
+}
+
+priv fn archive() -> Vec<ArchiveEntry> {
+    let entries: Vec<ArchiveEntry> = [
+        ArchiveEntry {
+            title: "AI-assisted software repair",
+            description: "My team is studying whether AI agents write better fixes when they investigate a bug first, and how much extra time that takes.",
+        },
+        ArchiveEntry {
+            title: "Auscult",
+            href: project_href("auscult"),
+            description: "Removes patient details from logs so developers can replay a healthcare AI agent’s steps and see where it went wrong.",
+        },
+        ArchiveEntry {
+            title: "Roomfold",
+            href: "https://github.com/ruxir-ig/roomfold",
+            description: "Helps teams find a free meeting room on a floor plan and keeps two people from booking it at the same time.",
+        },
+        ArchiveEntry {
+            title: "Company matching",
+            description: "Compares names and addresses to find the same business across records, even when its name appears in different scripts.",
+        },
+        ArchiveEntry {
+            title: "DealFlow360",
+            href: project_href("dealflow"),
+            description: "Our team built a tool that turns sales quotes into orders and invoices, and adjusts the bill when a subscription changes.",
+        },
+    ]
+    for s in move studies() {
+        let description = match s.id {
+            "candis" => "Ranks job applicants by their experience. I tested whether adding keywords alone could get someone shortlisted.",
+            "hydrous" => "Gives AI assistants a memory of what changed and when, so they can answer questions about the past.",
+            _ => "Estimates the colors of a landscape from a grayscale radar image. You can compare the radar view with a satellite photo.",
+        }
+        entries.push(ArchiveEntry { title: s.title.clone(), href: s.path(), description })
+    }
+    entries
+}
+
+pub fn archive_page() -> web.View<web.NoMsg> {
+    static_page("all-projects") { v =>
+        v.div { v =>
+            v.class("archive")
+            v.h1 { v => v.text("All projects") }
+            v.ul { v =>
+                for e in move archive() {
+                    v.li { v =>
+                        v.h2 { v =>
+                            if e.href.is_empty() {
+                                v.text(e.title)
+                            } else {
+                                v.a(e.href) { v =>
+                                    v.text("${e.title} ")
+                                    v.span { v =>
+                                        v.aria_hidden()
+                                        v.text(if e.href.starts_with("/") { "→" } else { "↗" })
+                                    }
+                                }
+                            }
+                        }
+                        para(mut v, e.description)
+                    }
+                }
+            }
+            pagination(mut v, "More pages", [
+                Link { label: "← Projects", href: "/projects/" },
+                Link { label: "Work →", href: "/work/" },
+            ])
+        }
+    }
+}
+
+priv fn post_date(mut v: web.View<web.NoMsg>, date: str) {
+    v.time_el { v => v.attr("datetime", date); v.text(long_date(date)) }
+}
+
+pub fn blog_page() -> web.View<web.NoMsg> {
+    static_page("blog") { v =>
+        v.div { v =>
+            v.class("blog-list")
+            v.h1 { v => v.text("Blog") }
+            v.ol { v =>
+                for p in move posts() {
+                    v.li { v =>
+                        v.a("/blog/${p.slug}/") { v =>
+                            v.h2 { v => v.text(p.title) }
+                            post_date(mut v, p.date)
+                            para(mut v, p.excerpt)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn post_page(post: Post) -> web.View<web.NoMsg> {
+    static_page("post") { v =>
+        v.article { v =>
+            v.class("post")
+            post_date(mut v, post.date)
+            v.h1 { v => v.text(post.title) }
+            for paragraph in post.body { para(mut v, paragraph) }
+            pagination(mut v, "More pages", [Link { label: "← Blog", href: "/blog/" }])
+        }
+    }
+}

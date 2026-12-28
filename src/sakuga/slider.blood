@@ -1,0 +1,70 @@
+namespace sakuga
+
+priv fn thumb(c: Rect, pos: Spring) -> f32 {
+    let stretch = min(1.5, abs(pos.v) * 0.3)
+    let shift = if pos.v > 0.0 { -stretch } else { stretch }
+    c.x - c.w * 0.5 + 14.0 + pos.x * (c.w - 28.0) + 14.0 * shift
+}
+
+priv fn change_slider(mut s: LabState, value: str, release: bool) {
+    let n = std.num.clamp(std.num.parse_i64(value) ?? 0, 0, 100).to_u64()
+    s.slider.value = n
+    s.slider.pos.to = n.to_f32() / 100.0
+    s.said[SLIDER] = if release { "change: $n" } else { "input: $n" }
+    if !release { return }
+    let c = s.rects[SLIDER]
+    let x = thumb(c, s.slider.pos)
+    let d = if s.slider.peak < 0.0 { -1.0f32 } else { 1.0f32 }
+    if abs(s.slider.peak) > 1.3 {
+        let a = if d > 0.0 { 0.0f32 } else { PI }
+        emit(mut s.fx, x + d * 34.0, c.y, 0.5, 0.0, .Front, .Slash(150.0, a, 12.0, true))
+        emit(mut s.fx, x + d * 4.0, c.y, 0.28, 0.0, .Front, .Burst(24.0, 11))
+        shards(mut s.fx, x + d * 10.0, c.y, n: 4, size: 4.0, dir: a, arc: 2.4)
+        ticks(mut s.fx, x + d * 52.0, c.y - 30.0, dir: if d > 0.0 { -0.6 } else { -2.5 }, len: 10.0)
+        puff(mut s.fx, x - d * 60.0, c.y - 34.0, size: 11.0, n: 4, vy: -10.0, delay: 0.52)
+        puff(mut s.fx, x - d * 22.0, c.y - 22.0, size: 6.0, n: 3, vy: -8.0, life: 0.6, delay: 0.52)
+        emit(mut s.fx, x - d * 82.0, c.y - 34.0, 0.45, 0.52, .Front, .Wobble(-1.0, 9.0))
+    }
+    if n == 0 || n == 100 {
+        shards(mut s.fx, x, c.y, n: 5, dir: if d > 0.0 { PI } else { 0.0 }, arc: 2.0)
+    }
+    s.slider.peak = 0.0
+}
+
+priv fn slider_frame(mut b: Slider, c: Rect, mut f: Fx, now: f32, dt: f32, mut cmds: web.Cmds<LabMsg>) {
+    if !moving(b.pos) { b.peak *= 0.96; return }
+    let pos = step(mut b.pos, dt)
+    let offset = pos * (c.w - 28.0)
+    let v = b.pos.v
+    let st = 1.0 + min(1.5, abs(v) * 0.3)
+    let rot = max(-14.0, min(14.0, -v * 5.0))
+    cmds.set_style_sel(".th", "transform-origin", if v > 0.0 { "100% 50%" } else { "0 50%" })
+    cmds.set_style_sel(".th", "transform", "translateX(${offset}px) scale($st, ${1.0 / std.f32.sqrt(st)})")
+    cmds.set_style_sel(".val", "transform", "translateX(calc(${offset}px + 23px - 50%)) rotate(${rot}deg)")
+    cmds.set_style_sel(".sld", "--v", "${unit(pos)}")
+    b.peak = if abs(v) > abs(b.peak) { v } else { b.peak * 0.96 }
+    if abs(v) <= 0.35 || f.calm { return }
+    let x = thumb(c, b.pos)
+    let d = if v > 0.0 { 1.0f32 } else { -1.0f32 }
+    let big = min(1.0, abs(v) / 2.4)
+    b.acc += dt * abs(v) * 20.0
+    while b.acc > 1.0 {
+        b.acc -= 1.0
+        let px = x - d * rnd(mut f.seed, 14.0, 30.0)
+        let py = c.y - rnd(mut f.seed, 2.0, 12.0) - big * 8.0
+        let size = rnd(mut f.seed, 6.0, 9.0) + big * 9.0
+        let vx = -d * rnd(mut f.seed, 26.0, 70.0)
+        let vy = -rnd(mut f.seed, 22.0, 58.0) * (0.5 + big)
+        let life = rnd(mut f.seed, 0.7, 1.15)
+        puff(mut f, px, py, size: size, n: 4, vx: vx, vy: vy, life: life)
+        let y = c.y + rnd(mut f.seed, -4.0, 12.0)
+        lines(mut f, x - d * 16.0, y, n: 1, dir: if d > 0.0 { PI } else { 0.0 }, len: 50.0 + big * 50.0, spread: 2.0, life: 0.24)
+        if rnd(mut f.seed, 0.0, 1.0) < 0.3 {
+            shards(mut f, x - d * 20.0, c.y + 6.0, n: 1, size: 3.5, speed: 120.0, dir: if d > 0.0 { PI + 0.5 } else { -0.5 }, arc: 1.0)
+        }
+    }
+    if abs(v) > 1.5 && now - b.said > 1.1 {
+        b.said = now
+        sfx(mut f, .Shu, x - d * 6.0, c.y - 78.0, 104.0, -0.16, 0.75)
+    }
+}

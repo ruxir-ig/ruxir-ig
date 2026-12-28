@@ -1,0 +1,86 @@
+namespace pune
+
+priv fn count(text: str, part: str) -> u64 { text.split(part).len() - 1 }
+
+test "the homepage and Projects show different cards" {
+    for (page, title) in [("", "home"), ("projects", "projects")] {
+        let v = web.View.new<DeskMsg>()
+        desk_draw(desk_new(page), mut v)
+        let html = v.render_html(.Static)
+        assert count(html, "<article") == 3
+        assert count(html, "<dialog") == 2
+        assert html.contains("href=\"/about/\"") == (title == "home")
+        assert html.contains("href=\"/projects/sar/\"") == (title == "projects")
+    }
+}
+
+test "turning a card finds its stamp once and keeps finds from other windows" {
+    let s = desk_new("")
+    let cmds = web.Cmds.new<DeskMsg>()
+    let nothing = web.Event { kind: 0, value: "" }
+    let ids = "\"ids\":[141343,371618,986251,986252,986253,986255]"
+    let _ = desk_notify(mut s, .Storage(SAVED, "{$ids,\"found\":[]}"), mut cmds)
+    let _ = desk_on(mut s, .Turn(2, true), nothing, mut cmds)
+    let _ = desk_notify(mut s, .Storage(SAVED, "{$ids,\"found\":[4]}"), mut cmds)
+    let _ = desk_on(mut s, .Turn(2, false), nothing, mut cmds)
+    let _ = desk_on(mut s, .Turn(2, true), nothing, mut cmds)
+    let _ = desk_notify(mut s, .Storage(SAVED, "{$ids,\"found\":[4,2]}"), mut cmds)
+    let .Some(c) = s.stamps else { assert false; return }
+    assert c.found == [4u32, 2u32]
+    assert s.pops == 1
+}
+
+test "cards turned before the first frame all count, even without storage" {
+    let s = desk_new("projects")
+    let cmds = web.Cmds.new<DeskMsg>()
+    let nothing = web.Event { kind: 0, value: "" }
+    for card in 0..2u32 {
+        let _ = desk_on(mut s, .Turn(card, true), nothing, mut cmds)
+        let _ = desk_notify(mut s, .Storage(SAVED, ""), mut cmds)
+    }
+    for _ in 0..2u32 {
+        let _ = desk_notify(mut s, .Frame(SEED_FRAME, web.FrameEvent.parse("12.5")), mut cmds)
+        let _ = desk_notify(mut s, .Storage(SAVED, ""), mut cmds)
+    }
+    let .Some(c) = s.stamps else { assert false; return }
+    assert c.found == [3u32, 4u32]
+}
+
+test "a late first frame keeps the collection another tab has dealt" {
+    let s = desk_new("")
+    let cmds = web.Cmds.new<DeskMsg>()
+    let _ = desk_notify(mut s, .Storage(SAVED, ""), mut cmds)
+    cmds.clear()
+    let _ = desk_notify(mut s, .Frame(SEED_FRAME, web.FrameEvent.parse("12.5")), mut cmds)
+    assert cmds.host.len() == 1 && cmds.host[0].kind == web.CMD_STORAGE_GET
+    let saved = "{\"ids\":[141343,371618,986251,986252,986253,986255],\"found\":[1]}"
+    let _ = desk_notify(mut s, .Storage(SAVED, saved), mut cmds)
+    let .Some(c) = s.stamps else { assert false; return }
+    assert c.ids[0] == 141343 && c.found == [1u32]
+    for cmd in cmds.host { assert cmd.kind != web.CMD_STORAGE_SET }
+}
+
+test "About shows every photo and opens none" {
+    let v = web.View.new<AboutMsg>()
+    about_draw(about_new("about"), mut v)
+    let html = v.render_html(.Static)
+    assert count(html, "data-photo=") == PRINT_COUNT.to_u64()
+    assert !html.contains("sizes=\"92vw\"")
+}
+
+test "the table waits only when it starts below the window" {
+    let cases: [(f64, bool, bool, bool); 4] = [
+        (2000.0, false, false, true), (2000.0, false, true, false),
+        (300.0, true, false, false), (-900.0, false, false, false),
+    ]
+    for (top, visible, reduced, waits) in cases {
+        let s = about_new("about")
+        let cmds = web.Cmds.new<AboutMsg>()
+        let _ = about_notify(mut s, .Media(REDUCED_MEDIA, reduced), mut cmds)
+        let _ = about_notify(mut s, .Measure(TABLE_RECT, web.Rect { left: 0.0, top, width: 9.0, height: 9.0, dpr: 1.0 }), mut cmds)
+        let _ = about_notify(mut s, .Visible(TABLE_SEEN, web.VisibleEvent { visible, ratio: 0.0 }), mut cmds)
+        assert s.waiting == waits
+        let _ = about_notify(mut s, .Visible(TABLE_SEEN, web.VisibleEvent { visible: false, ratio: 0.0 }), mut cmds)
+        assert s.waiting == waits
+    }
+}

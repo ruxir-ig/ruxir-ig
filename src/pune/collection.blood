@@ -1,0 +1,86 @@
+/// The stamps a visitor has collected, kept in local storage.
+namespace pune
+
+/// Visitors already have collections under this key, so its format can't change.
+pub const COLLECTION_KEY: str = "pune.postcards.v3"
+
+/// `ids` holds one stamp for each postcard, in the order of `postcards()`. `found` holds the
+/// positions the visitor has turned over, oldest first.
+pub struct Collection {
+    pub ids: Vec<u32>
+    pub found: Vec<u32>
+}
+
+/// The numbers in `"name":[1,2]`. `std.json` would bring its number tables into what
+/// the homepage downloads.
+priv fn numbers(json: str, name: str) -> Option<Vec<u32>> {
+    let key = "\"$name\":["
+    let at = json.find(key) ?? return .None
+    let start = at + key.len()
+    let end = json.find_from("]", start) ?? return .None
+    let result: Vec<u32> = []
+    if start == end { return .Some(result) }
+    for part in json[start..end].clone().split(",") {
+        result.push(std.num.parse_u32(part) ?? return .None)
+    }
+    .Some(result)
+}
+
+priv fn list(numbers: [u32]) -> str {
+    let text = ""
+    for n in numbers { text = if text.is_empty() { "$n" } else { "$text,$n" } }
+    text
+}
+
+pub fn Collection.json(c: Collection) -> str { "{\"ids\":[${list(c.ids)}],\"found\":[${list(c.found)}]}" }
+
+/// `.None` for anything that isn't a complete collection of different, known stamps.
+pub fn Collection.parse(json: str) -> Option<Collection> {
+    let .Some(ids) = numbers(json, "ids") else { return .None }
+    let .Some(found) = numbers(json, "found") else { return .None }
+    let c = Collection { ids, found }
+    let count = postcards().len()
+    if c.ids.len() != count { return .None }
+    for i in 0..count {
+        if stamp_index(c.ids[i]) is .None { return .None }
+        for j in 0..i { if c.ids[i] == c.ids[j] { return .None } }
+    }
+    c.found.retain { at => at.to_u64() < count }
+    .Some(c)
+}
+
+/// A random stamp for each postcard. `seed` can be any number, such as a time.
+pub fn Collection.deal(seed: u64) -> Collection {
+    let pool = [s.id for s in STAMPS]
+    let random = seed ^ 0x9e37_79b9_7f4a_7c15
+    let ids: Vec<u32> = []
+    for _ in 0..postcards().len() {
+        random = next_random(random)
+        let pick = (random >> 11) % pool.len()
+        ids.push(pool[pick])
+        let _ = pool.remove(pick) ?? 0
+    }
+    Collection { ids, found: [] }
+}
+
+/// SplitMix64: close seeds, such as two load times, still give unrelated numbers.
+@overflow(wrap)
+priv fn next_random(state: u64) -> u64 {
+    let z = state + 0x9e37_79b9_7f4a_7c15
+    z = (z ^ (z >> 30)) * 0xbf58_476d_1ce4_e5b9
+    z = (z ^ (z >> 27)) * 0x94d0_49bb_1331_11eb
+    z ^ (z >> 31)
+}
+
+/// Unlocks a stamp in the album. Returns whether it is new.
+pub fn Collection.find(mut c: Collection, position: u32) -> bool {
+    if c.found.contains(position) { return false }
+    c.found.push(position)
+    true
+}
+
+/// Position in `STAMPS`.
+pub fn stamp_index(id: u32) -> Option<u64> {
+    for i in 0..STAMPS.len() { if STAMPS[i].id == id { return .Some(i) } }
+    .None
+}

@@ -1,0 +1,218 @@
+namespace typst_md
+
+priv fn space(s: str, at: u64) -> bool {
+    at < s.len() && std.text.is_whitespace(std.text.decode_char(s, at).c)
+}
+
+priv fn skip_space(s: str, at: u64) -> u64 {
+    let i = at
+    while space(s, i) { i += std.text.scalar_len(s.byte(i)) }
+    i
+}
+
+/// Unlike `trim`, also removes spaces outside ASCII, such as nonbreaking ones.
+priv fn trimmed(s: str) -> str {
+    let start = skip_space(s, 0)
+    let end = start
+    let i = start
+    while i < s.len() {
+        let next = i + std.text.scalar_len(s.byte(i))
+        if !space(s, i) { end = next }
+        i = next
+    }
+    s[start..end].clone()
+}
+
+priv fn variables(s: str) -> Map<str, str> {
+    let vars = Map.new<str, str>()
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from("#let", pos) ?? break
+        pos = start + 4
+        let name = skip_space(s, pos)
+        if name == pos { continue }
+        let i = name
+        while i < s.len() {
+            let ch = std.text.decode_char(s, i)
+            if s.byte(i) != '-' && s.byte(i) != '_' && !std.text.is_alphanumeric(ch.c) { break }
+            i += ch.len
+        }
+        let eq = skip_space(s, i)
+        if i == name || eq == s.len() || s.byte(eq) != '=' { continue }
+        let quote = skip_space(s, eq + 1)
+        if quote == s.len() || s.byte(quote) != '"' { continue }
+        let end = s.find_from("\"", quote + 1) ?? break
+        vars.insert(s[name..i].clone(), s[quote + 1..end].clone())
+        pos = end + 1
+    }
+    vars
+}
+
+priv fn bold(s: str) -> str {
+    let out = ""
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from("*", pos) ?? break
+        out.push(s[pos..start])
+        pos = start + 1
+        let end = s.find_from("*", pos) ?? s.len()
+        if (start == 0 || s.byte(start - 1) != '*') && end > pos && end < s.len()
+            && (end + 1 == s.len() || s.byte(end + 1) != '*') {
+            out.push("**${s[pos..end]}**")
+            pos = end + 1
+        } else {
+            out.push("*")
+        }
+    }
+    out.push(s[pos..s.len()])
+    out
+}
+
+priv fn markup(text: str) -> str {
+    let s = bold(text)
+    let plain = ""
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from("datetime(", pos) ?? break
+        let end = s.find_from(")", start + 9) ?? break
+        plain.push(s[pos..start])
+        if end == start + 9 { plain.push("datetime()") }
+        pos = end + 1
+    }
+    plain.push(s[pos..s.len()])
+    let out = ""
+    let i = 0u64
+    while i < plain.len() {
+        let next = i + std.text.scalar_len(plain.byte(i))
+        let ch = plain.byte(i)
+        let prefix = plain[0..i]
+        if ch == '#' && !space(plain, next) && !prefix.ends_with("https:") && !prefix.ends_with("http:") {
+            i = next
+            continue
+        }
+        if ch != ' ' || !out.ends_with(" ") { out.push(plain[i..next]) }
+        i = next
+    }
+    out
+}
+
+priv fn closing(s: str, start: u64) -> Option<u64> {
+    let depth = 1u64
+    for i in start..s.len() {
+        if s.byte(i) == '[' { depth += 1 }
+        if s.byte(i) == ']' {
+            depth -= 1
+            if depth == 0 { return .Some(i) }
+        }
+    }
+    .None
+}
+
+priv fn argument(text: str) -> str {
+    let v = trimmed(text)
+    if v.len() >= 2 && v.starts_with("\"") && v.ends_with("\"") {
+        return v[1..v.len() - 1].clone()
+    }
+    v
+}
+
+// Only commas at the outermost call split arguments. Preserve nested expressions verbatim.
+priv fn arguments(s: str, start: u64, mut args: Vec<str>) -> Option<u64> {
+    let quoted = false
+    let depth = 0u64
+    let begin = start
+    for i in start..s.len() {
+        let ch = s.byte(i)
+        if ch == '"' && s.byte(i - 1) != '\\' { quoted = !quoted }
+        if quoted { continue }
+        if ch == '(' { depth += 1 }
+        if ch == ')' && depth > 0 {
+            depth -= 1
+            continue
+        }
+        if depth == 0 && (ch == ',' || ch == ')') {
+            let arg = argument(s[begin..i])
+            if ch == ',' || !arg.is_empty() { args.push(move arg) }
+            if ch == ')' { return .Some(i) }
+            begin = i + 1
+        }
+    }
+    .None
+}
+
+priv fn entries(s: str, heading: str, required: u64) -> str {
+    let lines = Vec.new<str>()
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from(heading, pos) ?? break
+        pos = start + 1
+        let args = Vec.new<str>()
+        let .Some(end) = arguments(s, start + heading.len(), mut args) else { continue }
+        pos = end + 1
+        let open = s.find_from("[", pos) ?? break
+        if std.text.char_count(s[pos..open]) > 4 { continue }
+        pos = open + 1
+        let .Some(close) = closing(s, pos) else { continue }
+        let details = trimmed(s[pos..close])
+        pos = close + 1
+        if args.len() < required { continue }
+        lines.push("### ${args[0]}")
+        if required == 4 {
+            lines.push("**${args[2]}** - ${args[3]}  ")
+            lines.push("*${args[1]}*")
+        } else if required == 3 {
+            lines.push("**${args[1]}** | *${args[2]}*")
+        }
+        if !details.is_empty() {
+            if required != 1 { lines.push("") }
+            lines.push(markup(details))
+        }
+        lines.push("")
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn section(s: str) -> str {
+    if s.contains("education-heading(") { return entries(s, "education-heading(", 4) }
+    if s.contains("project-heading(") { return entries(s, "project-heading(", 1) }
+    if s.contains("work-heading(") { return entries(s, "work-heading(", 3) }
+    if s.contains("experience-heading(") { return entries(s, "experience-heading(", 3) }
+    markup(s)
+}
+
+pub fn convert(s: str) -> str {
+    let vars = variables(s)
+    let name = vars.get("name") ?? "Resume"
+    let md: Vec<str> = ["# $name\n"]
+    let contact = Vec.new<str>()
+    for key in ["email", "phone", "github", "linkedin", "personal-site"] {
+        let .Some(v) = vars.get_view(key) else { continue }
+        contact.push(match key {
+            "github" => "[GitHub](https://github.com/$v)",
+            "linkedin" => "[LinkedIn](https://linkedin.com/in/$v)",
+            "personal-site" => "[$v](https://$v)",
+            _ => v.to_owned(),
+        })
+    }
+    if !contact.is_empty() {
+        md.push(std.text.join(contact, " | "))
+        md.push("\n---\n")
+    }
+
+    let prefix = "#custom-title(\""
+    let pos = 0u64
+    while pos < s.len() {
+        let start = s.find_from(prefix, pos) ?? break
+        pos = start + prefix.len()
+        let end = s.find_from("\"", pos) ?? break
+        if end == pos || !s[end..s.len()].starts_with("\")[") { continue }
+        let title = s[pos..end]
+        pos = end + 3
+        // Keep scanning inside this section: a nested title is also a separate match.
+        let .Some(close) = closing(s, pos) else { continue }
+        md.push("## $title\n")
+        md.push(section(trimmed(s[pos..close])))
+        md.push("\n")
+    }
+    std.text.join(md, "\n")
+}

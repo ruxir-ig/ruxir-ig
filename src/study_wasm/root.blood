@@ -1,0 +1,47 @@
+/// Browser entry points for the island in a case study. It asks the browser for nothing, so there is
+/// no `bw_notify`, which would bring in the parsers for every kind of reply.
+namespace study_wasm
+
+@export("bw_open")
+pub fn bw_open(state: [u8]) -> u64 {
+    exports.open<pune.StudyState, pune.StudyMsg>(pune.study_new(std.text.from_utf8_lossy(state)))
+}
+
+@export("bw_close")
+pub fn bw_close(handle: u64) -> u32 { exports.close<pune.StudyState, pune.StudyMsg>(handle) }
+
+@export("bw_mount")
+pub fn bw_mount(handle: u64, mut out: [u8]) -> u32 {
+    exports.start(handle, false, pune.study_init, pune.study_draw, mut out)
+}
+
+@export("bw_resume")
+pub fn bw_resume(handle: u64, mut out: [u8]) -> u32 {
+    exports.start(handle, true, pune.study_init, pune.study_draw, mut out)
+}
+
+@export("bw_event")
+pub fn bw_event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {
+    exports.event(handle, slot, payload, pune.study_on, pune.study_draw, mut out)
+}
+
+@export("bw_flush")
+pub fn bw_flush(handle: u64, mut out: [u8]) -> u32 {
+    exports.flush<pune.StudyState, pune.StudyMsg>(handle, mut out)
+}
+
+/// Never called: keeps the exports reachable so the linker does not drop them.
+@export("bw_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4257_4f50u32 {
+        let empty: [u8; 1] = [0u8]
+        let scratch: [u8; 64] = [0u8; 64]
+        let h = bw_open(empty)
+        let _ = bw_mount(h, mut scratch)
+        let _ = bw_resume(h, mut scratch)
+        let _ = bw_event(h, 0u32, empty, mut scratch)
+        let _ = bw_flush(h, mut scratch)
+        let _ = bw_close(h)
+    }
+    0x4257_4f50u32
+}

@@ -1,0 +1,18 @@
+Workspace {
+    toolchain: "0.0.25"
+    members: [
+        ".blood-web/pkg/web",
+        ".blood-web/pkg/web_build",
+        "src/pune",
+        "src/exports",
+        "src/desk_wasm",
+        "src/about_wasm",
+        "src/study_wasm",
+        "src/sakuga",
+        "src/lab_wasm",
+        "src/builder",
+        "src/resume",
+        "src/typst_md",
+        "src/site_check",
+    ]
+}

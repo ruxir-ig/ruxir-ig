@@ -1,0 +1,44 @@
+namespace pune
+
+priv const SAVED_JSON: str = "{\"ids\":[141343,371618,986251,986252,986253,986255],\"found\":[4,0]}"
+
+test "collections saved by earlier versions of the site still load" {
+    let .Some(c) = Collection.parse(SAVED_JSON) else { assert false; return }
+    assert c.ids.len() == 6
+    assert c.found == [4u32, 0u32]
+    assert c.json() == SAVED_JSON
+}
+
+test "incomplete, repeated and unknown stamps are refused" {
+    for bad in [
+        "", "null", "[]", "{}", "{\"ids\":[141343],\"found\":[]}",
+        SAVED_JSON.replace("371618", "141343"), SAVED_JSON.replace("371618", "7"),
+    ] {
+        assert Collection.parse(bad) is .None
+    }
+}
+
+test "positions outside the album are dropped" {
+    let .Some(c) = Collection.parse(SAVED_JSON.replace("[4,0]", "[4,6,0]")) else { assert false; return }
+    assert c.found == [4u32, 0u32]
+}
+
+test "every deal is a valid collection and seeds give different ones" {
+    let first = Collection.deal(0u64)
+    let same = 0u64
+    for seed in 0..200u64 {
+        let c = Collection.deal(seed)
+        assert Collection.parse(c.json()) is .Some(_)
+        assert c.found.is_empty()
+        if c.ids == first.ids { same += 1 }
+    }
+    assert same == 1
+}
+
+test "a stamp is found once" {
+    let c = Collection.deal(1u64)
+    assert c.find(3)
+    assert !c.find(3)
+    assert c.find(1)
+    assert c.found == [3u32, 1u32]
+}

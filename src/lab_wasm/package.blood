@@ -1,0 +1,10 @@
+/// WebAssembly entry point for the Motion Lab island.
+Package {
+    name: "lab_wasm"
+    src: "."
+    entry: "lab_wasm.root"
+    deps: [Dep { name: "web", caps: [] }, Dep { name: "exports", caps: [] }, Dep { name: "sakuga", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

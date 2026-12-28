@@ -1,0 +1,217 @@
+namespace sakuga
+
+priv fn feedback(on: bool) -> str { if on { "change: on" } else { "change: off" } }
+
+priv fn sprite(on: bool, elapsed: f32) -> u64 {
+    let frame = (elapsed * 30.0).to_u64()
+    if on { std.num.min(frame, 42) } else { 11 - std.num.min(frame, 11) }
+}
+
+priv fn flip_frame(s: LabState, mut cmds: web.Cmds<LabMsg>) {
+    let i = sprite(s.toggle, s.flip)
+    let x = (i % 8) * 150
+    let y = (i / 8).to_f32() * 162.5
+    cmds.set_style_sel(".sheet", "background-position", "-${x}px -${y}px")
+}
+
+priv fn check_box(mut s: LabState, checked: bool) {
+    s.checked = checked
+    s.said[CHECK] = feedback(checked)
+    s.box.x = 0.68
+    let c = s.rects[CHECK]
+    let x = c.x - c.w * 0.5 + 19.0
+    let y = c.y
+    if !checked {
+        puff(mut s.fx, x, y, size: 7.0, n: 3, life: 0.4)
+        return
+    }
+    emit(mut s.fx, x + 8.0, y + 2.0, 0.5, 0.0, .Front, .Slash(150.0, -0.42, 13.0, false))
+    emit(mut s.fx, x - 6.0, y + 12.0, 0.55, 0.0, .Front, .Slash(110.0, 2.72, 7.0, false))
+    lines(mut s.fx, x - 34.0, y + 26.0, n: 6, dir: 2.75, len: 60.0, spread: 14.0)
+    shards(mut s.fx, x, y, n: 6, size: 6.0, arc: 6.28, grav: 260.0)
+    emit(mut s.fx, x + 24.0, y - 22.0, 0.6, 0.38, .Front, .Glint(9.0))
+    sfx(mut s.fx, .Zuza, x + 30.0, y - 62.0, 112.0, -0.12, 0.95)
+}
+
+priv fn plan(mut s: LabState, b: bool) {
+    s.radio_b = b
+    s.said[RADIO] = if b { "change: b" } else { "change: a" }
+    s.dots[0].to = if b { 0.0 } else { 1.0 }
+    s.dots[1].to = 1.0 - s.dots[0].to
+    let c = s.rects[RADIO]
+    let x = c.x - c.w * 0.5 + 16.0
+    let y = c.y + (if b { 22.0 } else { -22.0 })
+    ticks(mut s.fx, x, y, dir: -2.3, n: 4, r: 20.0, len: 15.0, fan: 0.36, life: 0.5)
+    lines(mut s.fx, x - 26.0, y + 18.0, n: 3, dir: 2.6, len: 26.0, spread: 6.0)
+    puff(mut s.fx, x + 26.0, y - 22.0, size: 8.0, n: 3, vx: 16.0, vy: -14.0, life: 0.7)
+    puff(mut s.fx, x + 78.0, y + 2.0, size: 7.0, n: 3, vx: 10.0, vy: -10.0, life: 0.6, delay: 0.12)
+    sfx(mut s.fx, .Pon, x + 70.0, y - 76.0, 86.0, 0.06, 0.8)
+}
+
+priv fn focus_field(mut s: LabState) {
+    s.field.x = 1.04
+    let c = s.rects[INPUT]
+    ticks(mut s.fx, c.x + c.w * 0.5 - 6.0, c.y - c.h * 0.5 - 4.0,
+          dir: -1.05, r: 5.0, len: 17.0, fan: 0.36, life: 0.5)
+}
+
+// The host sends values without a caret. Infer the end of the edit from the unchanged suffix.
+// Prefer the rightmost position when adjacent repeated letters make the edit ambiguous.
+priv fn edit_prefix(before: str, after: str) -> str {
+    let common = 0u64
+    let limit = std.num.min(before.len(), after.len())
+    while common < limit && before.byte(common) == after.byte(common) { common += 1 }
+    let old_end = before.len()
+    let end = after.len()
+    while old_end > common && end > common && before.byte(old_end - 1) == after.byte(end - 1) {
+        old_end -= 1
+        end -= 1
+    }
+    while end < after.len() && !after.is_char_boundary(end) { end += 1 }
+    after[0..end].clone()
+}
+
+priv fn text_change(mut s: LabState, value: str, mut cmds: web.Cmds<LabMsg>) {
+    let bytes = 0u64
+    let units = 0u64
+    for ch in value.chars() {
+        units += if ch > 65535 { 2 } else { 1 }
+        if units > 30 { break }
+        bytes += if ch <= 127 { 1 } else if ch <= 2047 { 2 } else if ch <= 65535 { 3 } else { 4 }
+    }
+    s.prefix = edit_prefix(s.input, value)
+    s.input = value.clone()
+    s.said[INPUT] = "input: \"${value[0..bytes]}\""
+    s.field.x = 0.985
+    cmds.measure(32, ".mirror")
+}
+
+priv fn typing(mut f: Fx, c: Rect, width: f32) {
+    let x = c.x - c.w * 0.5 + 18.0 + min(c.w - 38.0, width)
+    let size = rnd(mut f.seed, 4.0, 6.0)
+    let vx = rnd(mut f.seed, -10.0, 10.0)
+    puff(mut f, x, c.y + 10.0, size: size, n: 2, vy: -22.0, vx: vx, life: 0.4)
+    if rnd(mut f.seed, 0.0, 1.0) < 0.35 { shards(mut f, x, c.y + 6.0, n: 2, speed: 110.0, size: 3.0, life: 0.5) }
+}
+
+priv fn tab_key(i: u64, key: str) -> Option<u64> {
+    if key == "ArrowRight" { return .Some((i + 1) % 3) }
+    if key == "ArrowLeft" { return .Some((i + 2) % 3) }
+    if key == "Home" { return .Some(0) }
+    if key == "End" { return .Some(2) }
+    .None
+}
+
+priv fn pick_tab(mut s: LabState, i: u64, mut cmds: web.Cmds<LabMsg>) {
+    let n = std.num.min(2u64, i)
+    if s.tabs.selected == n { return }
+    s.tabs.dir = if n > s.tabs.selected { 1.0 } else { -1.0 }
+    s.tabs.selected = n
+    s.tabs.pending = true
+    s.tabs.up.x = -5.0
+    s.said[TABS] = "tab: ${tab_name(n)}"
+    cmds.measure(12, ".lab")
+    measure_tabs(mut cmds)
+}
+
+priv fn tab_frame(mut tabs: Tabs, mut f: Fx, c: Rect, dt: f32, mut cmds: web.Cmds<LabMsg>) {
+    let x = step(mut tabs.x, dt)
+    let width = step(mut tabs.width, dt)
+    let extra = min(46.0, abs(tabs.x.v) * 0.06)
+    let y = step(mut tabs.up, dt)
+    let left = if tabs.x.v < 0.0 { x } else { x - extra }
+    cmds.set_style_sel(".ind", "transform", "translate(${left}px, ${y}px)")
+    cmds.set_style_sel(".ind", "width", "${width + extra}px")
+    if !tabs.pending || abs(x - tabs.x.to) >= 3.0 { return }
+    tabs.pending = false
+    tabs.up.x = -7.0
+    let dir = tabs.dir
+    let edge = c.x - dir * c.w * 0.5
+    ticks(mut f, c.x, c.y - c.h * 0.5 - 12.0, dir: -PI * 0.5, len: 15.0, fan: 0.5, life: 0.5)
+    puff(mut f, edge - dir * 12.0, c.y - 6.0, size: 9.0, n: 4, vx: -dir * 20.0, vy: -12.0, life: 0.7)
+    puff(mut f, edge - dir * 20.0, c.y + 14.0, size: 6.0, n: 3, vx: -dir * 14.0, life: 0.55, delay: 0.09)
+    lines(mut f, edge, c.y, n: 4, dir: if dir > 0.0 { PI } else { 0.0 }, len: 34.0, spread: 10.0)
+}
+
+priv fn measure_tabs(mut cmds: web.Cmds<LabMsg>) {
+    for i in 0u32..3 { cmds.measure(20 + i, "#tab-$i") }
+}
+
+priv fn rating_key(score: u64, key: str) -> Option<u64> {
+    if key == "ArrowRight" || key == "ArrowUp" { return .Some(std.num.min(5u64, score + 1)) }
+    if key == "ArrowLeft" || key == "ArrowDown" { return .Some(std.num.max(2u64, score) - 1) }
+    .None
+}
+
+priv fn rate(mut s: LabState, n: u64) {
+    let score = std.num.min(5u64, n)
+    s.rating.score = score
+    s.rating.lit = std.num.min(s.rating.lit, score)
+    s.rating.next = s.time
+    s.said[RATING] = "change: $score / 5"
+}
+
+priv fn light_star(mut s: LabState) -> bool {
+    if s.rating.lit >= s.rating.score || s.time < s.rating.next { return false }
+    let i = s.rating.lit
+    s.rating.lit += 1
+    s.rating.next += 0.06
+    s.rating.stars[i].x = 0.35
+    let c = s.rects[RATING]
+    let x = c.x + (i.to_f32() - 2.0) * 44.0
+    puff(mut s.fx, x, c.y + 14.0, size: 5.0, n: 2, life: 0.4)
+    if s.rating.lit != s.rating.score { return true }
+    let five = s.rating.score == 5
+    ticks(mut s.fx, x, c.y, dir: -PI * 0.5, n: 9, r: 20.0, len: if five { 26.0 } else { 17.0 }, fan: 0.698, life: 0.55)
+    if five {
+        emit(mut s.fx, x, c.y, 0.4, 0.0, .Stars, .Burst(46.0, 13))
+        shards(mut s.fx, x, c.y, n: 6, arc: 6.28)
+    }
+    sfx(mut s.fx, .Pon, x + 20.0, c.y - 56.0, if five { 120.0 } else { 92.0 }, 0.08, 0.85)
+    emit(mut s.fx, x - 22.0, c.y - 30.0, 0.6, 0.3, .Front, .Glint(8.0))
+    true
+}
+
+priv fn moving(s: Spring) -> bool { s.x != s.to || s.v != 0.0 }
+
+priv fn scale_frame(mut motion: Spring, dt: f32, angle: f32, selector: str, mut cmds: web.Cmds<LabMsg>) {
+    if !moving(motion) { return }
+    let y = step(mut motion, dt)
+    let tr = if abs(y - 1.0) < 0.0006 { "" } else { "scale($y) rotate(${(1.0 - y) * angle}deg)" }
+    cmds.set_style_sel(selector, "transform", tr)
+}
+
+priv fn choices_frame(mut s: LabState, dt: f32, mut cmds: web.Cmds<LabMsg>) -> bool {
+    if s.flip < 1.5 {
+        let before = sprite(s.toggle, s.flip)
+        s.flip += dt
+        if before != sprite(s.toggle, s.flip) { flip_frame(s, mut cmds) }
+    }
+    scale_frame(mut s.box, dt, 20.0, ".box", mut cmds)
+    scale_frame(mut s.field, dt, 0.0, ".sk-input input", mut cmds)
+    for i in 0u64..2 {
+        if moving(s.dots[i]) {
+            let d = max(0.0, step(mut s.dots[i], dt))
+            cmds.set_style_sel(".sk-radio label:nth-child(${i + 1}) .dot", "--d", "$d")
+        }
+    }
+
+    if s.hint_delay > 0.0 {
+        s.hint_delay -= dt
+        if s.hint_delay <= 0.0 && s.hint { cmds.measure(33, ".tip") }
+    }
+    if moving(s.tip) {
+        let y = max(0.0, step(mut s.tip, dt))
+        cmds.set_style_sel(".tip", "transform", "scale($y) rotate(${(1.0 - y) * -10.0}deg)")
+    }
+    if s.tabs.pending || moving(s.tabs.x) || moving(s.tabs.width) || moving(s.tabs.up) {
+        let c = s.tab_rects[s.tabs.selected]
+        c.y = s.rects[TABS].y - 5.0
+        tab_frame(mut s.tabs, mut s.fx, c, dt, mut cmds)
+    }
+    let dirty = light_star(mut s)
+    for i in 0u64..5 {
+        if moving(s.rating.stars[i]) { scale_frame(mut s.rating.stars[i], dt, -34.0, "#star-${i + 1}", mut cmds) }
+    }
+    dirty
+}

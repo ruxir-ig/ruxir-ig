@@ -1,0 +1,247 @@
+/// A case study, and the figure in it: the island on `/projects/<id>/`.
+namespace pune
+
+@derive(Copy, Eq, Show)
+pub enum StudyMsg {
+    /// Choose the ranking method: `true` for Candis, `false` for keyword matching.
+    Rank(bool)
+    Slide
+}
+
+pub struct StudyState {
+    boot: str
+    /// `.None` until a button is pressed.
+    ranked: Option<bool> = .None
+    slider: u32
+    /// The slider is disabled until the figure can follow it.
+    ready: bool = false
+}
+
+pub fn study_new(boot: str) -> StudyState {
+    let slider = if Boot.parse(boot).page == "sar" { 50u32 } else { FIRST_DAY }
+    StudyState { boot: boot.clone(), slider }
+}
+
+pub fn study_init(mut s: StudyState, mut cmds: web.Cmds<StudyMsg>) {
+    let _ = cmds
+    s.ready = true
+}
+
+pub fn study_on(mut s: StudyState, move msg: StudyMsg, ev: web.Event, mut cmds: web.Cmds<StudyMsg>) -> bool {
+    let _ = cmds
+    match msg {
+        .Rank(by_candis) => { s.ranked = .Some(by_candis) }
+        .Slide => { s.slider = std.num.parse_u32(ev.value) ?? s.slider }
+    }
+    true
+}
+
+pub fn study_draw(s: StudyState, mut v: web.View<StudyMsg>) {
+    let boot = Boot.parse(s.boot)
+    match boot.page {
+        "candis" => ranking(s, mut v),
+        "hydrous" => timeline(s, mut v),
+        _ => comparison(s, boot, mut v),
+    }
+}
+
+priv fn ranking(s: StudyState, mut v: web.View<StudyMsg>) {
+    let by_candis = s.ranked ?? false
+    let placed = if by_candis { 0u32 } else { 15u32 }
+    v.figure { v =>
+        v.class(if by_candis { "study-figure candis ranked" } else { "study-figure candis" })
+        v.div { v =>
+            v.class("audit print")
+            v.div { v =>
+                v.class("tally")
+                v.el("b") { v => v.text("$placed") }
+                v.span { v =>
+                    v.text("of 100 spots went to edited profiles")
+                    v.br()
+                    v.em { v => v.text(if by_candis { "with Candis" } else { "with keyword matching" }) }
+                }
+            }
+            v.div { v =>
+                v.class("dots")
+                v.aria_hidden()
+                for i in 0..100u32 {
+                    v.el("i") { v =>
+                        if i < 15 { v.class("edited") }
+                        v.style_attr("--i:$i")
+                    }
+                }
+            }
+        }
+        v.figcaption { v =>
+            v.div { v =>
+                v.class("options")
+                v.role("group")
+                v.aria_label("Ranking method")
+                method(mut v, "Keyword matching", false, by_candis)
+                method(mut v, "Candis", true, by_candis)
+            }
+            v.span { v =>
+                v.class("sr")
+                v.aria("live", "polite")
+                if s.ranked is .Some(_) {
+                    let name = if by_candis { "Candis" } else { "Keyword matching" }
+                    v.text("$name placed $placed edited profiles in the top 100.")
+                }
+            }
+        }
+    }
+}
+
+priv fn method(mut v: web.View<StudyMsg>, label: str, is_candis: bool, by_candis: bool) {
+    v.button { v =>
+        v.type_attr("button")
+        v.aria("pressed", if is_candis == by_candis { "true" } else { "false" })
+        v.on_click(.Rank(is_candis))
+        v.text(label)
+    }
+}
+
+/// The slider covers 1 January to 28 May 2024.
+priv const LAST_DAY: u32 = 148
+priv const FIRST_DAY: u32 = 20
+/// 15 March, the first day of the second record.
+priv const SWITCH_DAY: u32 = 74
+
+/// `n` days after 1 January 2024, as in `21 Jan 2024`.
+priv fn day_label(n: u32) -> str {
+    let months: [(str, u32); 5] = [("Jan", 31), ("Feb", 29), ("Mar", 31), ("Apr", 30), ("May", 31)]
+    let left = n
+    for (name, days) in months {
+        if left < days { return "${left + 1} $name 2024" }
+        left -= days
+    }
+    ""
+}
+
+priv fn timeline(s: StudyState, mut v: web.View<StudyMsg>) {
+    let day = s.slider
+    let date = day_label(day)
+    let later = day >= SWITCH_DAY
+    let laptop = if later { "MacBook Pro" } else { "Dell XPS 13" }
+    v.figure { v =>
+        v.class(if later { "study-figure hydrous later" } else { "study-figure hydrous" })
+        v.style_attr("--position:${decimal(100.0 * day.to_f64() / LAST_DAY.to_f64())}%")
+        v.div { v =>
+            v.class("timeline print")
+            v.div { v =>
+                v.class("answer")
+                v.span { v => v.text(date) }
+                v.strong { v => v.text(laptop) }
+            }
+            v.div { v =>
+                v.class("track")
+                v.div { v =>
+                    v.class("eras")
+                    v.span { v => v.text("Dell XPS 13") }
+                    v.span { v => v.text("MacBook Pro") }
+                }
+                v.div { v => v.class("ticks") }
+                v.div { v => v.class("needle") }
+                slider(mut v, s.ready, LAST_DAY, "$FIRST_DAY", "Look up laptop by date", "$date, $laptop")
+            }
+            v.div { v =>
+                v.class("dates")
+                v.span { v => v.text("Jan") }
+                v.span { v => v.text("15 Mar") }
+                v.span { v => v.text("May") }
+            }
+        }
+        v.figcaption { v => v.text("Drag the date across the switch on 15 March.") }
+    }
+}
+
+priv fn comparison(s: StudyState, boot: Boot, mut v: web.View<StudyMsg>) {
+    let radar = s.slider
+    v.figure { v =>
+        v.class("study-figure sar")
+        v.style_attr("--position:$radar%")
+        v.div { v =>
+            v.class("comparison")
+            terrain(mut v, boot, "optical", "Optical photograph of reservoirs among green and brown hills", TINY_OPTICAL)
+            terrain(mut v, boot, "radar", "The same landscape in grayscale radar imagery", TINY_RADAR)
+            v.div { v => v.class("divider"); v.span { v => v.text("↔") } }
+            v.span { v => v.class("label"); v.hidden(radar < 25); v.text("Radar") }
+            v.span { v => v.class("label"); v.hidden(radar > 75); v.text("Optical") }
+            slider(mut v, s.ready, 100, "50", "Reveal radar image over optical photograph", "$radar% radar")
+        }
+        v.figcaption { v => v.text("The color image is the reference photograph. Both images come from the dataset.") }
+    }
+}
+
+priv fn terrain(mut v: web.View<StudyMsg>, boot: Boot, name: str, alt: str, tiny: str) {
+    let fallback = boot.url("$name-760.webp")
+    let small = boot.url("$name-800.avif")
+    let medium = boot.url("$name-1200.avif")
+    let large = boot.url("$name-1600.avif")
+    v.picture { v =>
+        v.source { v =>
+            v.type_attr("image/avif")
+            v.attr("srcset", "$small 800w, $medium 1200w, $large 1600w")
+            v.attr("sizes", "(width < 54rem) 90vw, 48rem")
+        }
+        v.img(fallback, alt) { v =>
+            v.attr("width", "2500")
+            v.attr("height", "1733")
+            v.attr("fetchpriority", "high")
+            v.style_attr("background-image:url($tiny)")
+        }
+    }
+}
+
+/// `start` stays the same while the slider moves: the browser keeps the actual position.
+priv fn slider(mut v: web.View<StudyMsg>, ready: bool, last: u32, start: str, label: str, value: str) {
+    v.input { v =>
+        v.type_attr("range")
+        v.attr("min", "0")
+        v.attr("max", "$last")
+        v.attr("value", start)
+        // Otherwise a reload could bring back a position the figure doesn't know about.
+        v.attr("autocomplete", "off")
+        v.disabled(!ready)
+        v.aria_label(label)
+        v.aria("valuetext", value)
+        v.on_input(.Slide)
+    }
+}
+
+/// A 28 pixel wide copy of each picture, shown blurred until the picture arrives.
+priv const TINY_OPTICAL: str = "data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAACwBQCdASocABMAPt1ip04opaOiMBgIARAbiUATplmAK5xzagzigrHq66kvOGtddqUq+ju+SoAA/rMtfx81VI+IaEik9+d0Em3imaVNbsUy2HrM+5Y5k5x2YU1PWhEB7l85HJro5x8FVb3el4Pbv8EguJfnlvg50HqaBPTA5BRAulrehkMBWQBmNONQv62NUUtUV7cYrCJifcgCW2R0aNtlOplB52AA"
+priv const TINY_RADAR: str = "data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAAAQBQCdASocABMAPt1orFCopaQiqAgBEBuJaQALBOFG7BZh/jm4FoISe3qaoF3BwnAAAP7dbNwgyGWHEgMVKYh3Vb+pQJlnAF2KvtNydAngBaF6xPivypRRL83Wdg3+FKBCOr1QOstK0j9oenUa7IXxKSlyQwsKbb2xX6G0jJJL/AmNtV0+dAAAAAA="
+
+/// `figure` is the island. Its state is set here.
+pub fn study_page(study: Study, next: Study, figure: web.IslandSpec) -> web.View<web.NoMsg> {
+    static_page(study.id) { v =>
+        v.article { v =>
+            v.class("study")
+            v.header { v =>
+                v.p { v => v.class("topic"); v.text("${study.title} · ${study.year}") }
+                v.h1 { v => v.text(study.question) }
+                v.p { v => v.class("intro"); v.text(study.intro) }
+            }
+            v.island_of<web.NoMsg, StudyState, StudyMsg>(figure, study_new, study_draw)
+            v.div { v =>
+                v.class("story")
+                for passage in study.sections {
+                    v.section { v =>
+                        v.h2 { v => v.text(passage.title) }
+                        para(mut v, passage.body)
+                    }
+                }
+                v.div { v =>
+                    v.class("links")
+                    link(mut v, study.href, "GitHub ↗")
+                    link(mut v, "${study.href}${study.source}", "${study.link} ↗")
+                }
+            }
+            pagination(mut v, "More projects", [
+                Link { label: "← Projects", href: "/projects/" },
+                Link { label: "Next · ${next.title} →", href: next.path() },
+            ])
+        }
+    }
+}

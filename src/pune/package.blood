@@ -1,0 +1,9 @@
+/// The portfolio: its data, its views and the state behind them. Pure, so the same code
+/// renders the static HTML and runs in the browser.
+Package {
+    name: "pune"
+    src: "."
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+}

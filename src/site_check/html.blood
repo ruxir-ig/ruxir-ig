@@ -1,0 +1,117 @@
+namespace site_check
+
+priv struct Tag {
+    name: str
+    attrs: Map<str, str>
+    closing: bool
+    raw: str = ""
+}
+
+priv fn attr(tag: Tag, key: str) -> str {
+    tag.attrs.get(key) ?? ""
+}
+
+priv fn has_class(tag: Tag, name: str) -> bool {
+    std.text.split_whitespace(attr(tag, "class")).contains(name)
+}
+
+priv fn spaces(s: str, mut i: u64) {
+    while i < s.len() && std.text.is_ascii_space(s.byte(i)) { i += 1 }
+}
+
+priv fn token(s: str, mut i: u64) -> str {
+    let start = i
+    while i < s.len() {
+        let b = s.byte(i)
+        if std.text.is_ascii_space(b) || b == '/' || b == '>' || b == '=' { break }
+        i += 1
+    }
+    std.text.ascii_lower_str(s[start..i].clone())
+}
+
+priv fn value(s: str, mut i: u64) -> str {
+    spaces(s, mut i)
+    if i == s.len() { return "" }
+    let quote = s.byte(i)
+    let quoted = quote == '"' || quote == '\''
+    if quoted { i += 1 }
+    let start = i
+    while i < s.len() {
+        let b = s.byte(i)
+        if quoted {
+            if b == quote { break }
+        } else if b == '>' || std.text.is_ascii_space(b) { break }
+        i += 1
+    }
+    let v = s[start..i].clone()
+    if quoted && i < s.len() { i += 1 }
+    v.replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+priv fn attributes(s: str, mut i: u64) -> Map<str, str> {
+    let fields = Map.new<str, str>()
+    while i < s.len() {
+        spaces(s, mut i)
+        if i == s.len() { break }
+        if s.byte(i) == '>' {
+            i += 1
+            break
+        }
+        let key = token(s, mut i)
+        if key.is_empty() {
+            i += 1
+            continue
+        }
+        spaces(s, mut i)
+        let v = ""
+        if i < s.len() && s.byte(i) == '=' {
+            i += 1
+            v = value(s, mut i)
+        }
+        if !fields.contains(key) { fields.insert(move key, move v) }
+    }
+    fields
+}
+
+priv fn tags(s: str) -> Vec<Tag> {
+    let result = Vec.new<Tag>()
+    let lower = std.text.ascii_lower_str(s)
+    let i = 0u64
+    while i < s.len() {
+        let start = s.find_from("<", i) ?? break
+        i = start + 1
+        if s[i..s.len()].starts_with("!--") {
+            let end = s.find_from("-->", i + 3) ?? break
+            i = end + 3
+            continue
+        }
+        let closing = i < s.len() && s.byte(i) == '/'
+        if closing { i += 1 }
+        if i == s.len() || !std.text.is_ascii_alpha(s.byte(i)) { continue }
+        let name = token(s, mut i)
+        let attrs = attributes(s, mut i)
+        let raw = ""
+        // In raw text elements, an apparent tag can just be a string literal.
+        if !closing && (name == "script" || name == "style" || name == "textarea" || name == "title") {
+            let end = lower.find_from("</$name", i) ?? s.len()
+            raw = s[i..end].clone()
+            i = end
+        }
+        result.push(Tag { name, attrs, closing, raw })
+    }
+    result
+}
+
+// The contact menu can itself contain nested divs.
+priv fn children(page: [Tag], start: u64) -> [Tag] {
+    let depth = 1u64
+    for i in start + 1..page.len() {
+        if page[i].name != page[start].name { continue }
+        if page[i].closing {
+            depth -= 1
+            if depth == 0 { return page[start + 1..i] }
+        } else { depth += 1 }
+    }
+    page[0..0]
+}

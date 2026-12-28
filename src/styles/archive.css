@@ -1,0 +1,14 @@
+/* All projects. */
+.archive {width:min(100%,54rem); margin:clamp(2rem,5vw,5rem) auto;}
+.archive {
+  h1 {font-size:clamp(2.8rem,6vw,5rem); margin-bottom:clamp(1.6rem,4vw,3rem);}
+  li {display:grid; grid-template-columns:32% 1fr; gap:.5rem 5%; align-items:baseline; padding:1.45rem 0; border-top:1px solid #6653384d;}
+  li h2 {font-size:clamp(1.4rem,2.4vw,1.75rem); line-height:1.12; text-wrap:balance;}
+  li a {display:inline-block; padding-block:.65rem; margin-block:-.65rem;}
+  li span {color:var(--rust); font:600 .75em 'Mona Sans',sans-serif;}
+  li p {text-wrap:pretty;}
+  .pagination {margin-top:0;}
+  @media(width<48rem) {
+    li {grid-template-columns:1fr; padding:1.25rem 0;}
+  }
+}

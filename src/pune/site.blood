@@ -1,0 +1,298 @@
+/// Who the site is about, and the work it lists.
+namespace pune
+
+pub const NAME: str = "Ruchir Kalokhe"
+pub const EMAIL: str = "ruchirkalokhe@gmail.com"
+pub const GITHUB: str = "https://github.com/ruxir-ig"
+pub const LINKEDIN: str = "https://linkedin.com/in/ruchirkalokhe"
+pub const TWITTER: str = "https://x.com/ruchirkalokhe"
+pub const RESUME: str = "/resume/ruchir-kalokhe.pdf"
+
+pub struct Link {
+    pub label: str
+    pub href: str
+}
+
+pub struct Highlight {
+    pub label: str
+    pub text: str
+    pub links: Vec<Link> = []
+}
+
+pub struct Role {
+    pub org: str
+    pub href: str
+    pub title: str
+    pub period: str
+    pub summary: str
+    pub highlights: Vec<Highlight>
+}
+
+pub fn experience() -> Vec<Role> {
+    [
+        Role {
+            org: "In2peta",
+            href: "https://in2peta.com/",
+            title: "Generative AI Engineering Intern",
+            period: "Dec 2025 – Oct 2026",
+            summary: "At In2peta, I built tools for running AI models and tracking what each request cost. I also built GrowthCrew’s lead finder and filtered out unrelated emails from its reply inbox.",
+            highlights: [
+                Highlight {
+                    label: "GPU jobs",
+                    text: "I built one API to submit and track GPU jobs across providers like Modal, Koyeb and RunPod, with support for adding or removing providers.",
+                },
+                Highlight {
+                    label: "Billing",
+                    text: "I corrected how we priced cached tokens and counted tokens in streamed responses. I also fixed a dashboard that stopped adding up usage after 100 records.",
+                },
+                Highlight {
+                    label: "Lead search",
+                    text: "I combined live search with a database of 10.6 million US business records and removed duplicate contacts. If either source went down, people could still use results from the other.",
+                    links: [
+                        Link { label: "Live", href: "https://growthcrew.in2peta.com" },
+                        Link { label: "GitHub", href: "https://github.com/In2Peta-hub/in2peta-growthcrew" },
+                    ],
+                },
+            ],
+        },
+    ]
+}
+
+pub struct Project {
+    pub id: str
+    pub title: str
+    pub subtitle: str
+    pub year: str
+    pub href: str
+    pub links: Vec<Link> = []
+    pub tags: Vec<str>
+    pub description: str
+    pub highlights: Vec<str>
+    pub featured: bool = false
+}
+
+pub fn projects() -> Vec<Project> {
+    [
+        Project {
+            id: "hydrous",
+            title: "Hydrous",
+            subtitle: "Lets AI agents look up what was true on a given date",
+            year: "2026",
+            href: "https://github.com/ruxir-ig/hydrous",
+            tags: ["Python", "TypeScript", "MCP"],
+            description: "When a fact changes, Hydrous keeps the old version and records when it stopped applying. An agent can answer “Who owned this account last month?” even after a handover.",
+            highlights: [
+                "As-of retrieval, quality-gated extraction, and feedback-loop prevention",
+                "Local SQLite, HydraDB OSS graph, or HydraDB cloud behind one interface",
+                "Python and TypeScript SDKs, HTTP server, MCP, and a LongMemEval harness",
+            ],
+            featured: true,
+        },
+        Project {
+            id: "assetflow",
+            title: "AssetFlow",
+            subtitle: "Keeps two teams from booking the same equipment",
+            year: "2026",
+            href: "https://github.com/ruxir-ig/AssetFlow",
+            tags: ["React", "Express", "PostgreSQL"],
+            description: "Teams can reserve equipment, request repairs and track who has each item. The server checks for overlapping bookings before confirming a reservation.",
+            highlights: [
+                "Blocks double-allocation and overlapping bookings in the service layer",
+                "Approval-driven maintenance, transfers, and audit consequences",
+                "React and Express monorepo backed by PostgreSQL and Prisma",
+            ],
+            featured: true,
+        },
+        Project {
+            id: "auscult",
+            title: "Auscult",
+            subtitle: "Lets developers replay AI errors without saving patient names",
+            year: "2026",
+            href: "https://github.com/ruxir-ig/auscult",
+            links: [
+                Link { label: "PyPI", href: "https://pypi.org/project/auscult/" },
+            ],
+            tags: ["Python", "Presidio", "spaCy"],
+            description: "Auscult replaces patient identifiers with consistent labels across prompts, replies and tool calls. If it can’t remove sensitive details, it skips the write.",
+            highlights: [
+                "Fail-closed capture so sanitizer failures never persist unsanitized text",
+                "OpenAI, Anthropic, LangChain/LangGraph, and Codex CLI capture without changing the call path",
+                "PHI eval harness under CI with replay, compare, export, and purge",
+            ],
+            featured: true,
+        },
+        Project {
+            id: "candis",
+            title: "Candis",
+            subtitle: "Ranks 100,000 candidate profiles in about 13 seconds on a CPU",
+            year: "2026",
+            href: "https://github.com/ruxir-ig/candis",
+            tags: ["Python", "NumPy", "Embeddings"],
+            description: "I tested whether stuffing a profile with keywords could fool the ranking. Keyword matching put 15 weak profiles in the top 100. Candis put none there.",
+            highlights: [
+                "15 injected weak profiles entered top-100 under keyword matching; 0 under Candis",
+                "Pairwise LLM audit at 83.7% win rate; hand-qrel NDCG@10 0.93+",
+                "Prompt-injection audit with 0 effect on final ranking",
+            ],
+            featured: true,
+        },
+        Project {
+            id: "tracelink",
+            title: "TraceLink",
+            subtitle: "Traces a faulty batch back to its suppliers and forward to customers",
+            year: "2026",
+            href: "https://github.com/ruxir-ig/mccia-tracelink",
+            links: [
+                Link { label: "Live", href: "https://mccia-tracelink.onrender.com/" },
+            ],
+            tags: ["FastAPI", "React", "Docker"],
+            description: "A factory team can start with a complaint, find the batch involved and see which other shipments used the same material. TraceLink imports over 40,000 rows in seconds.",
+            highlights: [
+                "Ingests 40k+ rows in seconds with SHA-256 duplicate detection",
+                "Blast-radius and financial-exposure analysis in milliseconds",
+                "Live on Render with CI and Firebase-authenticated dashboards",
+            ],
+            featured: true,
+        },
+        Project {
+            id: "dealflow",
+            title: "DealFlow360",
+            subtitle: "Helps sales teams take a quote from approval to payment",
+            year: "2026",
+            href: "https://github.com/orion-catchers/dealflow",
+            tags: ["Next.js", "Prisma", "PostgreSQL"],
+            description: "Our team built a shared workspace for quotes, orders and invoices. I fixed how the quoting tool picks prices for product variants and restricted actions by role.",
+            highlights: [
+                "Auth hardening: atomic reset-token claims, login rate limits, session purge, admin audit",
+                "Role-based capability scoping across navigation, routes, setup, and catalog",
+                "Fixed price-rule and variant-pricing resolution in the quotation engine",
+            ],
+        },
+        Project {
+            id: "codex-firefox",
+            title: "Codex for Firefox",
+            subtitle: "Added Linux support for Firefox and Zen",
+            year: "2026",
+            href: "https://github.com/SunkenInTime/codex-computer-use-firefox-zen/pull/16",
+            links: [
+                Link { label: "Firefox Add-ons", href: "https://addons.mozilla.org/firefox/addon/codex-computer-use-for-zen/" },
+                Link { label: "Merged pull request", href: "https://github.com/SunkenInTime/codex-computer-use-firefox-zen/pull/16" },
+            ],
+            tags: ["TypeScript", "Linux", "Open source"],
+            description: "I added Linux x64 support to the installer and made it restore the previous setup if installation fails.",
+            highlights: [
+                "Linux x64 native-messaging bridge packaging and host discovery",
+                "Install rollback that restores prior state on failure",
+            ],
+        },
+        Project {
+            id: "musetalk",
+            title: "MuseTalk API",
+            subtitle: "Syncs lip movements in video to an audio track",
+            year: "2025",
+            href: "https://github.com/ruxir-ig/MuseTalk-API",
+            tags: ["FastAPI", "CUDA", "Docker"],
+            description: "I packaged MuseTalk as a GPU service and sped up the face enhancement step by about 1.8× on an RTX 4060.",
+            highlights: [
+                "Cut GFPGAN enhancement time by ~1.8× on RTX 4060",
+                "Fixed OpenMMLab/MMPose and Docker build-isolation failures",
+                "Image-driven inference with production health endpoints",
+            ],
+        },
+        Project {
+            id: "sar",
+            title: "SAR Colorization",
+            subtitle: "Estimates terrain colors from grayscale radar images",
+            year: "2025",
+            href: "https://github.com/ruxir-ig/SAR-Image-Colorization",
+            tags: ["PyTorch", "GANs"],
+            description: "I trained a model in PyTorch to generate a color view of terrain from radar data. The project placed in the top 25 in our internal Smart India Hackathon selection.",
+            highlights: [
+                "PyTorch GAN pipeline over remote-sensing input",
+                "Focused on terrain reconstruction fidelity",
+            ],
+        },
+        Project {
+            id: "nitch",
+            title: "nitch",
+            subtitle: "Shows Linux system details in the terminal",
+            year: "2025",
+            href: "https://github.com/ruxir-ig/nitch",
+            tags: ["Nim", "Linux"],
+            description: "I maintain a fork that recognizes CachyOS and displays its logo and package count.",
+            highlights: [
+                "Maintainer; focused on speed and clarity",
+            ],
+        },
+    ]
+}
+
+/// Empty when there is no such project.
+pub fn project_href(id: str) -> str {
+    for p in move projects() { if p.id == id { return p.href.clone() } }
+    ""
+}
+
+pub struct Post {
+    pub slug: str
+    pub title: str
+    /// `YYYY-MM-DD`.
+    pub date: str
+    pub excerpt: str
+    pub body: Vec<str>
+}
+
+pub fn posts() -> Vec<Post> {
+    [
+        Post {
+            slug: "hello-world",
+            title: "Hello world",
+            date: "2026-12-04",
+            excerpt: "Hello world, this is Ruchir. More to come soon...",
+            body: ["Hello world, this is Ruchir. More to come soon..."],
+        },
+    ]
+}
+
+pub struct Contribution {
+    pub name: str
+    pub summary: str
+    /// Path on GitHub.
+    pub path: str
+    pub status: str
+}
+
+pub fn contributions() -> Vec<Contribution> {
+    [
+        Contribution {
+            name: "Ardia",
+            summary: "Proposed a fix for a stalled request that could block all new Linux notifications once 64 alerts were pending.",
+            path: "ardia-browser/ardia/pull/6686",
+            status: "PR #6686",
+        },
+        Contribution {
+            name: "Codex for Firefox and Zen",
+            summary: "Added Linux x64 support and tested the installer on a clean system.",
+            path: "SunkenInTime/codex-computer-use-firefox-zen/pull/16",
+            status: "Merged · #16",
+        },
+        Contribution {
+            name: "ascii-view",
+            summary: "Switched terminal images from eight colors to 24-bit RGB so gradients survive changes to the terminal theme.",
+            path: "gouwsxander/ascii-view/pull/5",
+            status: "Merged · #5",
+        },
+        Contribution {
+            name: "DIQA",
+            summary: "Implemented linear regression and stratified data splitting without scikit-learn. Older models still work with the new storage format.",
+            path: "aryamaddel/DIQA/pull/2",
+            status: "Merged · #2",
+        },
+        Contribution {
+            name: "nitch",
+            summary: "Added CachyOS detection, its logo and a count of installed packages.",
+            path: "ruxir-ig/nitch",
+            status: "Fork maintainer",
+        },
+    ]
+}

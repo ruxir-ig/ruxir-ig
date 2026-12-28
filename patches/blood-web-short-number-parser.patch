@@ -1,24 +1,25 @@
 diff --git a/pkg/web/cmd.blood b/pkg/web/cmd.blood
-index fa10e1e..983d808 100644
+index fa10e1e..31b14dd 100644
 --- a/pkg/web/cmd.blood
 +++ b/pkg/web/cmd.blood
-@@ -294,8 +294,34 @@ pub fn Cmds.observe_viewport<Msg>(mut c: Cmds<Msg>, req_id: u32, size_sel: str,
+@@ -294,8 +294,36 @@ pub fn Cmds.observe_viewport<Msg>(mut c: Cmds<Msg>, req_id: u32, size_sel: str,
  // Payload parsers
  // ---------------------------------------------------------------------------
  
-+/// Reads a number as `blood-dom.js` writes it, to within a rounding error. `std.num.parse_f64` is exact,
-+/// but its tables would add about 15 KB of Brotli to every island that handles pointer or host events.
++/// Reads a number as JavaScript prints it, to within a rounding error. Text such as `auto` is 0.
++/// `std.num.parse_f64` is exact, but its tables add about 15 KB of Brotli to an island.
  priv fn cmd_f64(s: str) -> f64 {
 -    std.num.parse_f64(s) ?? 0.0
 +    let b: [u8] = s
-+    let negative = b.len() > 0u64 && b[0] == '-'
++    let n = b.len()
++    let negative = n > 0u64 && b[0] == '-'
 +    let i = if negative { 1u64 } else { 0u64 }
 +    let digits: f64 = 0.0
 +    let power = 0i32
 +    let fraction = false
-+    while i < b.len() {
++    while i < n {
 +        let c = b[i]
-+        if c == '.' {
++        if c == '.' && !fraction {
 +            fraction = true
 +        } else if c >= '0' && c <= '9' {
 +            digits = digits * 10.0 + (c - 48u8).to_f64()
@@ -26,15 +27,16 @@ index fa10e1e..983d808 100644
 +        } else { break }
 +        i += 1u64
 +    }
-+    // JavaScript writes very small and very large numbers as `1.5e-7` and `2e+21`.
-+    if i + 1u64 < b.len() && b[i] == 'e' {
-+        let e = cmd_u32(s[i + 2u64..s.len()]).to_i32()
++    if i < n {
++        // Very small and very large numbers: `1.5e-7`, `2e+21`.
++        if b[i] != 'e' || i + 2u64 >= n || (b[i + 1u64] != '-' && b[i + 1u64] != '+') { return 0.0 }
++        let e = std.num.min(cmd_u32(s[i + 2u64..n]), 400u32).to_i32()
 +        power += if b[i + 1u64] == '-' { -e } else { e }
 +    }
 +    let scale: f64 = 1.0
 +    for _ in 0..std.i32.abs(power) { scale *= 10.0 }
-+    let n = if power < 0 { digits / scale } else { digits * scale }
-+    if negative { -n } else { n }
++    let x = if power < 0 { digits / scale } else { digits * scale }
++    if negative { -x } else { x }
  }
  
  priv fn cmd_u32(s: str) -> u32 {

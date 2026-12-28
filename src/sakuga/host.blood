@@ -7,7 +7,7 @@ priv fn measure(mut cmds: web.Cmds<LabMsg>) {
     cmds.measure(31, ".sk-toast")
 }
 
-pub fn lab_init(mut _s: LabState, mut cmds: web.Cmds<LabMsg>) {
+pub fn lab_init(mut s: LabState, mut cmds: web.Cmds<LabMsg>) {
     cmds.set_doc_attr("data-theme", "dark")
     cmds.set_doc_attr("data-sakuga-theme", "ink")
     cmds.match_media(1, "(prefers-reduced-motion: reduce)")
@@ -18,6 +18,7 @@ pub fn lab_init(mut _s: LabState, mut cmds: web.Cmds<LabMsg>) {
     cmds.observe_resize(1, ".lab")
     cmds.fonts_ready(1)
     measure(mut cmds)
+    s.frame_pending = true
     cmds.raf(1)
 }
 
@@ -148,10 +149,12 @@ priv fn frame_tick(mut s: LabState, frame: web.FrameEvent, mut cmds: web.Cmds<La
 pub fn lab_notify(mut s: LabState, ev: web.HostEvent, mut cmds: web.Cmds<LabMsg>) -> bool {
     match ev {
         .Frame(_, frame) => {
+            s.frame_pending = !s.hidden
             if s.hidden { return false }
             cmds.raf(1)
             return frame_tick(mut s, frame, mut cmds)
         },
+        .Timeout(1) => confirmed(mut s),
         .Media(_, calm) => {
             s.fx.calm = calm
             if calm {
@@ -168,7 +171,14 @@ pub fn lab_notify(mut s: LabState, ev: web.HostEvent, mut cmds: web.Cmds<LabMsg>
             }
         },
         .Visibility(visible) => {
-            if visible && s.hidden { cmds.raf(1) }
+            // A suspended browser may still have a frame queued when it resumes.
+            if visible && !s.frame_pending {
+                s.frame_pending = true
+                cmds.raf(1)
+            }
+            if !s.fx.calm {
+                cmds.set_doc_attr("class", if visible { "lenis lenis-smooth" } else { "lenis lenis-stopped" })
+            }
             s.hidden = !visible
             if !visible { s.scroll.active = false }
         },

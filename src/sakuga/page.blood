@@ -72,7 +72,7 @@ pub fn lab_draw(s: LabState, mut v: web.View<LabMsg>) {
                 }
                 v.text(". Ported to Blood. The controls use ")
                 v.code { v => v.text("--sk-*") }
-                v.text(" colour variables. Effects render on one fixed canvas and switch off under ")
+                v.text(" colour variables. Switch between Ink and Original to change the controls and drawings together. Effects render on one fixed canvas and switch off under ")
                 v.code { v => v.text("prefers-reduced-motion") }
                 v.text(".")
             }
@@ -353,8 +353,8 @@ priv fn help_view(mut v: web.View<LabMsg>, s: LabState) {
         v.class("help")
         v.aria("describedby", "sk-tip")
         v.aria_label("Help")
-        v.on_pointer_enter(.Hint(true))
-        v.on_focus(.Hint(true))
+        v.on_pointer_enter(.Hint)
+        v.on_focus(.Hint)
         v.on_keydown(.HintKey)
         v.text("?")
     }

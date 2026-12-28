@@ -33,7 +33,7 @@ test "disabled controls cannot trigger effects, feedback or selection" {
     send(mut s, .TabKey(0), web.EVENT_KEYDOWN, "End")
     send(mut s, .Rate(5), web.EVENT_CLICK, "")
     send(mut s, .RateKey, web.EVENT_KEYDOWN, "ArrowRight")
-    send(mut s, .Hint(true), web.EVENT_FOCUS, "")
+    send(mut s, .Hint, web.EVENT_FOCUS, "")
     assert s.fx.live.is_empty() && !s.toggle && !s.checked && !s.radio_b
     assert s.tabs.selected == 0 && s.rating.score == 0 && s.slider.value == 30
     assert s.input == "" && s.toast.phase == 0 && !s.hint
@@ -47,7 +47,9 @@ test "primary squashes, rebounds, confirms and clears while secondary only squas
     send(mut s, .Release(PRIMARY), web.EVENT_POINTER_UP, "")
     click(mut s, PRIMARY)
     assert s.impact == 0.0 && s.buttons[PRIMARY].tilt.x == -5.0
-    frames(mut s, 50)
+    frames(mut s, 48)
+    let cmds = web.Cmds.new<LabMsg>()
+    let _ = lab_notify(mut s, .Timeout(1), mut cmds)
     assert s.ok.to == 1.0 && s.buttons[PRIMARY].press.to == 1.0
     frames(mut s, 120)
     assert s.ok.to == 0.0
@@ -152,7 +154,7 @@ test "toast supports dismissal and automatic expiry" {
 
 test "tooltip handles focus, Escape and blur" {
     let s = lab_new("")
-    send(mut s, .Hint(true), web.EVENT_FOCUS, "")
+    send(mut s, .Hint, web.EVENT_FOCUS, "")
     assert s.hint
     send(mut s, .HintKey, web.EVENT_KEYDOWN, "Escape")
     assert !s.hint
@@ -173,4 +175,21 @@ test "reduced motion skips canvas, wheel smoothing and sprite playback" {
     frames(mut s, 10)
     assert s.fx.live.is_empty() && sprite(s.toggle, s.flip) == 42
     assert !s.scroll.active && s.toast.slide.x == 0.0
+}
+
+test "resuming a hidden page only requests a new frame if the last one fired" {
+    let s = lab_new("")
+    let cmds = web.Cmds.new<LabMsg>()
+    lab_init(mut s, mut cmds)
+    let _ = lab_notify(mut s, .Visibility(false), mut cmds)
+    assert s.hidden && s.frame_pending
+    let _ = lab_notify(mut s, .Visibility(true), mut cmds)
+    assert !s.hidden && s.frame_pending
+    let _ = lab_notify(mut s, .Visibility(false), mut cmds)
+    frames(mut s, 1)
+    assert !s.frame_pending && s.time == 0.0
+    let _ = lab_notify(mut s, .Visibility(true), mut cmds)
+    assert s.frame_pending && !s.hidden
+    frames(mut s, 1)
+    assert s.time > 0.0
 }

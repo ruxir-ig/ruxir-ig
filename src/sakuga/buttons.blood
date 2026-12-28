@@ -17,6 +17,7 @@ priv fn impact(mut s: LabState) {
     c.w *= 1.0 + (1.0 - s.buttons[PRIMARY].press.x) * 0.24
     s.origin = c
     s.impact = 0.0
+    s.hold = 0.0
     s.ok.x = 0.0
     s.ok.to = 0.0
     s.buttons[PRIMARY].moving = true
@@ -47,23 +48,29 @@ priv fn rebound(mut f: Fx, c: Rect) {
     emit(mut f, c.x + 86.0, c.y - 46.0, 0.95, 0.17, .Front, .Donut(10.0, 40.0, -30.0))
 }
 
+// The page schedules completion in wall time. The check itself runs on the animation clock.
+priv fn confirmed(mut s: LabState) {
+    s.hold = 1.8
+    s.ok.to = 1.0
+    let c = s.rects[PRIMARY]
+    let x = c.x + c.w * 0.5
+    let y = c.y - c.h * 0.5
+    emit(mut s.fx, x - 16.0, y + 2.0, 1.0, 0.0, .Front, .Glint(15.0))
+    ticks(mut s.fx, x - 2.0, y - 12.0, dir: -0.8, n: 2, r: 6.0, len: 12.0)
+}
+
 priv fn confirm_frame(mut s: LabState, dt: f32, mut cmds: web.Cmds<LabMsg>) -> bool {
     let prev = s.impact
-    if prev >= 4.5 { return false }
+    if prev > 0.2 && s.hold <= 0.0 && !moving(s.ok) { return false }
     s.impact += dt
     if prev < 0.2 && s.impact >= 0.2 {
         s.buttons[PRIMARY].press.x = 1.22
         rebound(mut s.fx, s.origin)
     }
-    if prev < 0.76 && s.impact >= 0.76 {
-        s.ok.to = 1.0
-        let c = s.rects[PRIMARY]
-        let x = c.x + c.w * 0.5
-        let y = c.y - c.h * 0.5
-        emit(mut s.fx, x - 16.0, y + 2.0, 1.0, 0.0, .Front, .Glint(15.0))
-        ticks(mut s.fx, x - 2.0, y - 12.0, dir: -0.8, n: 2, r: 6.0, len: 12.0)
+    if s.hold > 0.0 {
+        s.hold -= dt
+        if s.hold <= 0.0 { s.ok.to = 0.0 }
     }
-    if s.impact >= 2.56 { s.ok.to = 0.0 }
     let ok = max(0.0, step(mut s.ok, dt))
     cmds.set_style_sel("#sk-0 .btn", "--ok", "$ok")
     prev < 0.19 && s.impact >= 0.19

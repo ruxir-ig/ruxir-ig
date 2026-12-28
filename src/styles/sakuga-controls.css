@@ -7,36 +7,27 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   vertical-align: middle;
   color: var(--sk-ink);
   font: 500 15px/1.4 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
-  -webkit-tap-highlight-color: transparent
+  -webkit-tap-highlight-color: transparent;
 }
 
 .sk[hidden] {
-  display: none
+  display: none;
 }
 
 .sk * {
-  box-sizing: border-box
+  box-sizing: border-box;
 }
 
 .sk button,
 .sk input {
   font: inherit;
   color: inherit;
-  -webkit-tap-highlight-color: transparent
+  -webkit-tap-highlight-color: transparent;
 }
 
 .sk :focus-visible {
   outline: 2.5px solid var(--sk-acc);
-  outline-offset: 3px
-}
-
-.sk .sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap
+  outline-offset: 3px;
 }
 
 .sk canvas.back {
@@ -46,7 +37,7 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   width: calc(100% + 320px);
   height: calc(100% + 320px);
   pointer-events: none;
-  z-index: -1
+  z-index: -1;
 }
 
 .sk-button .btn {
@@ -439,7 +430,7 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   top: -11px;
   bottom: -1px;
   left: 0;
-  width: 10px;
+  width: 76px;
   border: var(--sk-bw) solid var(--sk-ink);
   border-bottom: 0;
   border-radius: 13px 13px 0 0;
@@ -638,9 +629,8 @@ canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; point
   cursor: pointer;
 }
 
-
+/* Initial positions before the first animation frame. */
 .sk-slider .sld { --v: .3; }
 .sk-slider .th, .sk-slider .val { transform: translateX(60.6px); }
-.sk-tabs .ind { width: 80px; }
 .sk-input .mirror { position: absolute; visibility: hidden; white-space: pre; font-weight: 600; font-size: 16px; }
 .sk-radio input:checked + .dot { --d: 1; }

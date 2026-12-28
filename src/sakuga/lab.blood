@@ -27,7 +27,7 @@ pub enum LabMsg {
     Rate(u64)
     RateKey
     Dismiss
-    Hint(bool)
+    Hint
     HintKey
 }
 
@@ -94,6 +94,7 @@ pub struct LabState {
     fx: Fx = Fx {}
     time: f32 = 0.0
     hidden: bool = false
+    frame_pending: bool = false
     height: f32 = 0.0
     offset: f32 = 0.0
     viewport: f32 = 0.0
@@ -106,6 +107,7 @@ pub struct LabState {
     buttons: [Squash; 12] = [Squash {}; 12]
     ok: Spring = spring(0.0, 420.0, 14.0)
     impact: f32 = 10.0
+    hold: f32 = 0.0
     origin: Rect = Rect {}
     toggle: bool = false
     flip: f32 = 2.0
@@ -134,7 +136,7 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
         .Focus => INPUT,
         .PickTab(_) | .TabKey(_) => TABS,
         .Rate(_) | .RateKey => RATING,
-        .Hint(_) | .HintKey => HELP,
+        .Hint | .HintKey => HELP,
         .Theme(_) | .Wheel | .Dismiss => 12u64,
     }
     if id < 12 && s.disabled[id] { return false }
@@ -171,7 +173,7 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
             return false
         },
         .Activate(i) => {
-            if i == PRIMARY { impact(mut s) }
+            if i == PRIMARY { impact(mut s); cmds.timeout(1, 760) }
             else if i == SECONDARY || i == SAVE { secondary(mut s, i, mut cmds) }
             else if i == TOGGLE {
                 s.toggle = !s.toggle
@@ -205,7 +207,7 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
             cmds.focus_sel("#star-$n")
         },
         .Dismiss => dismiss(mut s.toast, mut s.fx, s.toast_box),
-        .Hint(on) => hint(mut s, on),
+        .Hint => hint(mut s, true),
         .HintKey => {
             if web.KeyEvent.parse(ev.value).key == "Escape" { hint(mut s, false) }
             return false

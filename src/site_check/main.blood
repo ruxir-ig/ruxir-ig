@@ -20,17 +20,10 @@ priv fn assets(file: str, refs: Vec<str>, files: Set<str>, mut errors: Vec<str>)
     }
 }
 
-priv fn contact_email(data: [u8]) -> str fails { std.json.Bad } {
-    std.json.Cursor.new(data).field("email")?.as_str()?
-}
-
 priv fn check(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let errors = Vec.new<str>()
     let files = Set.new<str>()
     collect(root, "", mut files)?
-    let contact = std.sys.Fs.read("src/data/contact.json")?
-    let email = contact_email(contact) ?? ""
-    if email.is_empty() { errors.push("src/data/contact.json: missing email") }
     for route in ROUTES {
         if !files.contains("${route}index.html") { errors.push("missing /${route}index.html") }
     }
@@ -53,7 +46,7 @@ priv fn check(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoErro
         for route in ROUTES {
             if file != "${route}index.html" { continue }
             sharing(route, page, html, mut errors)
-            contacts(route, page, email, mut errors)
+            contacts(route, page, pune.EMAIL, mut errors)
             navigation(route, page, html, mut errors)
         }
     }

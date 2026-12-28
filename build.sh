@@ -2,6 +2,7 @@
 # Builds the site into dist/. Needs blood, clang, wasm-ld and typst on PATH.
 #   ./build.sh          check, lint, test, then build and verify dist
 #   SKIP_CHECKS=1 ./build.sh   build and verify dist
+# To look at it afterwards: bun .blood-web/js/serve.mjs dist 4321
 set -eu
 cd "$(dirname "$0")"
 
@@ -16,10 +17,12 @@ fi
 
 export BLOOD_CALLS=off
 mkdir -p target
-blood() { command blood --db target/blood-store "$@"; }
+store=blood-store
+blood() { command blood --db "target/$store" "$@"; }
 # Compiler output is noise until something fails.
 quiet() {
-  log=target/$1.log; shift
+  # Builds that run at the same time can't share a store.
+  store=store-$1 log=target/$1.log; shift
   "$@" >"$log" 2>&1 || { cat "$log" >&2; return 1; }
 }
 
@@ -29,13 +32,22 @@ if [ -z "${SKIP_CHECKS:-}" ]; then
   blood test src
 fi
 
-quiet pune-wasm blood build pune_wasm.root -o target/pune.wasm --emit cdylib --target wasm32-unknown-unknown --opt z
-quiet sakuga-wasm blood build sakuga_wasm.root -o target/sakuga.wasm --emit cdylib --target wasm32-unknown-unknown --opt z
-quiet resume blood build resume.main -o target/resume
-./target/resume
-quiet builder blood build builder.main -o target/site-build
+wasm() { blood build "$1.root" -o "target/$2.wasm" --emit cdylib --target wasm32-unknown-unknown --opt z; }
+tool() { blood build "$1.main" -o "target/$2"; }
 
+rm -f target/*.wasm target/resume target/site-build target/site-check
+quiet pune-wasm wasm pune_wasm pune &
+quiet sakuga-wasm wasm sakuga_wasm sakuga &
+quiet resume tool resume resume &
+quiet builder tool builder site-build &
+quiet site-check tool site_check site-check &
+wait
+# `wait` hides failures, so look for what each build should have left behind.
+for file in pune.wasm sakuga.wasm resume site-build site-check; do
+  [ -e "target/$file" ] || exit 1
+done
+
+./target/resume
 rm -rf dist
 ./target/site-build
-quiet site-check blood build site_check.main -o target/site-check
 ./target/site-check

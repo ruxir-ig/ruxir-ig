@@ -28,6 +28,8 @@ pub struct DeskState {
     /// Part of the album's key, as in `Viewer`.
     album_generation: u32 = 0
     pressed_outside: bool = false
+    /// The postcard just turned over, until its stamp is in the collection.
+    finding: Option<u32> = .None
     /// Stamps found during this visit.
     pops: u32 = 0
     viewer: Viewer = Viewer {}
@@ -54,13 +56,16 @@ pub fn desk_init(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
 /// Position in `postcards()` of the page's first card.
 priv fn DeskState.first(s: DeskState) -> u32 { if s.page.is_empty() { 0 } else { 3 } }
 
-/// Returns whether the stamp is new.
-priv fn DeskState.find(mut s: DeskState, position: u32) -> bool {
-    let .Some(known) = s.stamps else { return false }
+/// Adds the stamp of the postcard that was just turned over.
+priv fn DeskState.collect(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
+    let .Some(position) = s.finding else { return }
+    let .Some(known) = s.stamps else { return }
+    s.finding = .None
     let c = known.clone()
-    let is_new = c.find(position)
+    if !c.find(position) { return }
     s.stamps = .Some(c)
-    is_new
+    s.pops += 1
+    s.save(mut cmds)
 }
 
 priv fn DeskState.save(s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
@@ -71,10 +76,10 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
     match msg {
         .Turn(card, to_back) => {
             s.turned[card.to_u64()] = to_back
-            let position = s.first() + card
-            if to_back && s.find(position) {
-                s.pops += 1
-                s.save(mut cmds)
+            // Another window may have saved more finds, so read them again before adding one.
+            if to_back {
+                s.finding = .Some(s.first() + card)
+                cmds.storage_get(SAVED, COLLECTION_KEY)
             }
             if !s.by_pointer {
                 let face = if to_back { ".back" } else { ".front" }
@@ -114,17 +119,16 @@ pub fn desk_notify(mut s: DeskState, ev: web.HostEvent, mut cmds: web.Cmds<DeskM
             // Without motion, the greeting doesn't fade out in CSS. It just goes away after a while.
             if matches && s.page.is_empty() { cmds.timeout(GREETED, 3700) }
         }
-        .Storage(SAVED, json) => match Collection.parse(json) {
-            .Some(c) => { s.stamps = .Some(c) }
-            .None => {
-                if s.stamps is .None { cmds.raf(SEED_FRAME) }
-                return false
-            }
-        },
+        .Storage(SAVED, json) => {
+            if Collection.parse(json) is .Some(c) { s.stamps = .Some(c) }
+            if s.stamps is .None { cmds.raf(SEED_FRAME) }
+            s.collect(mut cmds)
+        }
         // The time of the first frame is the only thing here that differs between visits.
         .Frame(SEED_FRAME, frame) => {
             s.stamps = .Some(Collection.deal((frame.now_ms * 1000.0).to_u64()))
             s.save(mut cmds)
+            s.collect(mut cmds)
         }
         // Another tab, or the page this one was left for, may have found more stamps.
         .Visibility(true) => {
@@ -210,11 +214,13 @@ priv fn deck(s: DeskState, label: str, mut v: web.View<DeskMsg>) {
                 let position = s.first() + i
                 postcard(s, cards[position.to_u64()], i, position, mut v)
             }
+            // The browser restores this checkbox on Back, and CSS then skips the deal. So the page
+            // may not touch it before the deal is over.
             v.input { v =>
                 v.class("seen")
                 v.type_attr("checkbox")
                 v.aria_hidden()
-                v.checked_prop(s.dealt)
+                if s.dealt { v.checked_prop(true) }
             }
         }
     }

@@ -46,9 +46,8 @@ priv fn boot_text(mut site: web_build.Site, page: str, dir: str, files: [str]) -
     text
 }
 
-/// Adds a page of the main site. An empty title stands for the homepage.
+/// Adds a page of the main site.
 priv fn add_page(mut site: web_build.Site, route: str, title: str, description: str, css: str, view: web.View<web.NoMsg>) {
-    let title = if title.is_empty() { pune.NAME } else { title }
     let h = page_head(site, route, title, description, "#eee6d3")
     h.viewport = "width=device-width, initial-scale=1, viewport-fit=cover"
     h.preload_font("/fonts/landing/fraunces/latin.woff2")
@@ -66,7 +65,7 @@ priv fn pune_pages(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sy
     let v = web.View.new<web.NoMsg>()
     let desk = web.IslandSpec { name: "desk", entry: "desk", src: wasm.clone(), trigger: .Load }
     v.island_of<web.NoMsg, pune.DeskState, pune.DeskMsg>(desk, pune.desk_new, pune.desk_draw)
-    add_page(mut site, "/", "", DESCRIPTION, css, v)
+    add_page(mut site, "/", pune.NAME, DESCRIPTION, css, v)
 
     let css = page_css(mut site, "projects", ["projects", "postcards", "stamps"])?
     let v = web.View.new<web.NoMsg>()

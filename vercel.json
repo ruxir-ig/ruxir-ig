@@ -4,6 +4,9 @@
   "rewrites": [
     { "source": "/resume", "destination": "/resume/ruchir-kalokhe.pdf" }
   ],
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ],
   "framework": null,
   "installCommand": "./scripts/vercel-install.sh"
 }

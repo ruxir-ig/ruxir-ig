@@ -2,5 +2,6 @@ Package {
     name: "resume"
     src: "."
     entry: "resume.main"
+    deps: [Dep { name: "pune", caps: [] }]
     caps: [.Fs, .Stdio, .Process]
 }

@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "command": "./node_modules/.bin/astro dev",
+      "command": "SKIP_CHECKS=1 ./build.sh && bun .blood-web/js/serve.mjs dist 4321",
       "name": "Development server",
       "request": "launch",
       "type": "node-terminal"

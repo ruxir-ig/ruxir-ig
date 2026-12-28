@@ -193,10 +193,11 @@ priv fn Viewer.finger(s: Viewer, id: u32) -> Option<u64> {
     .None
 }
 
+/// Returns whether the finger was down.
 priv fn Viewer.lift_finger(mut s: Viewer, id: u32) -> bool {
-    let .Some(i) = s.finger(id) else { return false }
-    let _ = s.fingers.remove(i) catch { _ => return false }
-    true
+    let before = s.fingers.len()
+    s.fingers.retain { f => f.id != id }
+    s.fingers.len() != before
 }
 
 priv fn Viewer.point(mut s: Viewer, p: web.PointerEvent, reduced: bool) -> bool {

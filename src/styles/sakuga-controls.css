@@ -1,3 +1,4 @@
+/* The controls of the Motion Lab, adapted from Sakuga (MIT, notice in src/sakuga/fx.blood). */
 canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; }
 .sk svg { display: inline; max-width: none; }
 .sk {

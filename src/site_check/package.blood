@@ -2,5 +2,6 @@ Package {
     name: "site_check"
     src: "."
     entry: "site_check.main"
+    deps: [Dep { name: "pune", caps: [] }]
     caps: [.Fs, .Stdio, .Env]
 }

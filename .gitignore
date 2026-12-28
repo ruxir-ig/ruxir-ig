@@ -1,22 +1,17 @@
-# Dependencies
-node_modules/
-
-# Astro
-.astro/
+# Build output
 dist/
-.vercel/output/
+target/
+.blood/
+.blood-web/
 
-# Package manager caches
-.bun/
-.yarn/
-.pnpm-store/
+# Left over from the site's Node days
+node_modules/
+.astro/
+
+# Vercel
+.vercel
 
 # Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-bun-debug.log*
 *.log
 
 # Environment files
@@ -24,17 +19,10 @@ bun-debug.log*
 .env.*
 !.env.example
 
-# Build and tool caches
-.cache/
-.parcel-cache/
-.turbo/
-.vite/
-coverage/
-
-# Generated resume artifacts
+# Private resume output
 public/resume/ruchir-kalokhe.pdf
+resume/*.pdf
 resume/*.aux
-resume/*.log
 resume/*.out
 resume/*.synctex.gz
 
@@ -45,20 +33,8 @@ Thumbs.db
 # Editor folders
 .idea/
 .vscode/*
-!.vscode/extensions.json
 !.vscode/launch.json
 .cursor/
 
 # Local design references (not needed in repo)
 assets/brand/
-resume/main_marola.pdf
-resume/main_research.pdf
-.vercel
-
-# Private build output
-resume/*.pdf
-
-# Blood
-.blood-web/
-.blood/
-target/

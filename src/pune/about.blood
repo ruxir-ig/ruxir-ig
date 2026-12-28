@@ -41,6 +41,8 @@ priv struct Grab {
 
 pub struct AboutState {
     boot: str
+    /// Without the island a photo can't be enlarged, so its button must not open the viewer.
+    ready: bool = false
     /// `.None` until the portrait is flipped for the first time.
     flipped: Option<bool> = .None
 
@@ -122,12 +124,13 @@ pub fn about_new(boot: str) -> AboutState {
 }
 
 pub fn about_init(mut s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
-    let _ = s
+    s.ready = true
     cmds.match_media(REDUCED_MEDIA, "(prefers-reduced-motion: reduce)")
     cmds.match_media(MOUSE_MEDIA, "(hover: hover) and (pointer: fine)")
     cmds.subscribe(WINDOW_SIZE, "resize")
     cmds.measure(TABLE_RECT, ".table")
     cmds.observe_visible(TABLE_SEEN, ".table")
+    cmds.observe_resize(DIALOG_SIZE, ".sizer")
 }
 
 priv fn print_selector(i: u32) -> str { ".about [data-photo=\"$i\"]" }
@@ -202,7 +205,6 @@ pub fn about_on(mut s: AboutState, move msg: AboutMsg, ev: web.Event, mut cmds: 
                 return false
             }
             s.open = .Some(i)
-            cmds.observe_resize(DIALOG_SIZE, ".photo-viewer")
             if !s.reduced { cmds.raf(OPEN_FRAME) }
         }
         .Press(i) => {
@@ -400,6 +402,7 @@ pub fn about_draw(s: AboutState, mut v: web.View<AboutMsg>) {
         }
         photo_viewer(s, boot, mut v)
     }
+    sizer(mut v, "1")
 }
 
 priv fn portrait(flipped: Option<bool>, picture: str, mut v: web.View<AboutMsg>) {
@@ -642,7 +645,7 @@ priv fn paper_print(s: AboutState, boot: Boot, i: u32, sizes: str, mut v: web.Vi
         v.type_attr("button")
         v.data("photo", "$i")
         v.aria("haspopup", "dialog")
-        opens_dialog(mut v, "photo-viewer")
+        if s.ready { opens_dialog(mut v, "photo-viewer") }
         v.on_click(.Open(i))
         if i < TABLE_START {
             v.class("photo")

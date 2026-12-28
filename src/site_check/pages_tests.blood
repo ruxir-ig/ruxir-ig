@@ -17,8 +17,10 @@ test "the five labels, Twitter, contact menu and PDF belong on About" {
         <div id="contact-options"><div></div><a href="mailto:a@b"></a><button data-bw-copy="a@b"></button></div>"##
     let errors = Vec.new<str>()
     contacts("about/", tags(html), "a@b", mut errors)
-    contacts("about/", tags(html.replace("data-bw-copy", "data-copy")), "a@b", mut errors)
     assert errors.is_empty()
+    contacts("about/", tags(html.replace("data-bw-copy", "data-copy")), "a@b", mut errors)
+    assert errors.len() == 1
+    errors.clear()
     contacts("work/", tags(html), "a@b", mut errors)
     assert errors.len() == 1
     errors.clear()
@@ -59,9 +61,9 @@ test "the redirect, rewrite, PDF signature and phone exclusions can fail separat
     assert rewrite(r##"{"rewrites":[{"destination":"/resume/ruchir-kalokhe.pdf","source":"/resume"}]}"##)
     assert !rewrite(r##"{"rewrites":[{"destination":"/other","source":"/resume"}]}"##)
     assert !rewrite("{}")
-    assert is_pdf("%PDF-1.5")
-    assert !is_pdf("%PDF")
-    assert !is_pdf("<html>")
+    assert has_text("%PDF-1.5 /URI(mailto:a@b)", "/URI(mailto:a@b)")
+    assert !has_text("%PDF", "%PDF-")
+    assert !has_text("", "%PDF-")
     assert !private_phone("number +91x")
     for s in ["tel:", "+91-8", "+91 8", "+918"] { assert private_phone(s) }
 }

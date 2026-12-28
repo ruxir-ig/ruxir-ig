@@ -1,8 +1,8 @@
 namespace site_check
 
-priv const ROUTES: [str; 10] = [
+priv const ROUTES: [str; 11] = [
     "", "projects/", "projects/all/", "work/", "about/",
-    "projects/candis/", "projects/hydrous/", "projects/sar/", "blog/", "blog/hello-world/",
+    "projects/candis/", "projects/hydrous/", "projects/sar/", "blog/", "blog/hello-world/", "sakuga/",
 ]
 
 priv fn has_href(page: [Tag], url: str) -> bool {
@@ -59,7 +59,7 @@ priv fn contacts(route: str, page: [Tag], email: str, mut errors: Vec<str>) {
         if menu && tag.name == "div" {
             link = has_href(body, mail)
             for item in body {
-                if attr(item, "data-copy") == email || attr(item, "data-bw-copy") == email { copy = true }
+                if attr(item, "data-bw-copy") == email { copy = true }
             }
         }
     }
@@ -146,8 +146,12 @@ priv fn private_phone(s: str) -> bool {
     false
 }
 
-priv fn is_pdf(bytes: [u8]) -> bool {
-    if bytes.len() < 5 { return false }
-    for i in 0..5 { if bytes[i] != "%PDF-".byte(i) { return false } }
-    true
+priv fn has_text(bytes: [u8], text: str) -> bool {
+    for start in 0..bytes.len() {
+        if start + text.len() > bytes.len() { return false }
+        let same = true
+        for i in 0..text.len() { if bytes[start + i] != text.byte(i) { same = false; break } }
+        if same { return true }
+    }
+    false
 }

@@ -13,6 +13,8 @@ pub struct StudyState {
     /// `.None` until a button is pressed.
     ranked: Option<bool> = .None
     slider: u32
+    /// The slider is disabled until the figure can follow it.
+    ready: bool = false
 }
 
 pub fn study_new(boot: str) -> StudyState {
@@ -21,8 +23,8 @@ pub fn study_new(boot: str) -> StudyState {
 }
 
 pub fn study_init(mut s: StudyState, mut cmds: web.Cmds<StudyMsg>) {
-    let _ = s
     let _ = cmds
+    s.ready = true
 }
 
 pub fn study_on(mut s: StudyState, move msg: StudyMsg, ev: web.Event, mut cmds: web.Cmds<StudyMsg>) -> bool {
@@ -45,8 +47,8 @@ pub fn study_draw(s: StudyState, mut v: web.View<StudyMsg>) {
     let boot = Boot.parse(s.boot)
     match boot.page {
         "candis" => ranking(s, mut v),
-        "hydrous" => timeline(s.slider, mut v),
-        _ => comparison(s.slider, boot, mut v),
+        "hydrous" => timeline(s, mut v),
+        _ => comparison(s, boot, mut v),
     }
 }
 
@@ -123,7 +125,8 @@ priv fn day_label(n: u32) -> str {
     ""
 }
 
-priv fn timeline(day: u32, mut v: web.View<StudyMsg>) {
+priv fn timeline(s: StudyState, mut v: web.View<StudyMsg>) {
+    let day = s.slider
     let date = day_label(day)
     let later = day >= SWITCH_DAY
     let laptop = if later { "MacBook Pro" } else { "Dell XPS 13" }
@@ -146,7 +149,7 @@ priv fn timeline(day: u32, mut v: web.View<StudyMsg>) {
                 }
                 v.div { v => v.class("ticks") }
                 v.div { v => v.class("needle") }
-                slider(mut v, LAST_DAY, "$FIRST_DAY", "Look up laptop by date", "$date, $laptop")
+                slider(mut v, s.ready, LAST_DAY, "$FIRST_DAY", "Look up laptop by date", "$date, $laptop")
             }
             v.div { v =>
                 v.class("dates")
@@ -159,7 +162,8 @@ priv fn timeline(day: u32, mut v: web.View<StudyMsg>) {
     }
 }
 
-priv fn comparison(radar: u32, boot: Boot, mut v: web.View<StudyMsg>) {
+priv fn comparison(s: StudyState, boot: Boot, mut v: web.View<StudyMsg>) {
+    let radar = s.slider
     v.figure { v =>
         v.class("study-figure sar")
         v.style_attr("--position:$radar%")
@@ -170,7 +174,7 @@ priv fn comparison(radar: u32, boot: Boot, mut v: web.View<StudyMsg>) {
             v.div { v => v.class("divider"); v.span { v => v.text("↔") } }
             v.span { v => v.class("label"); v.hidden(radar < 25); v.text("Radar") }
             v.span { v => v.class("label"); v.hidden(radar > 75); v.text("Optical") }
-            slider(mut v, 100, "50", "Reveal radar image over optical photograph", "$radar% radar")
+            slider(mut v, s.ready, 100, "50", "Reveal radar image over optical photograph", "$radar% radar")
         }
         v.figcaption { v => v.text("The color image is the reference photograph. Both images come from the dataset.") }
     }
@@ -197,7 +201,7 @@ priv fn terrain(mut v: web.View<StudyMsg>, boot: Boot, name: str, alt: str, tiny
 }
 
 /// `start` stays the same while the slider moves: the browser keeps the actual position.
-priv fn slider(mut v: web.View<StudyMsg>, last: u32, start: str, label: str, value: str) {
+priv fn slider(mut v: web.View<StudyMsg>, ready: bool, last: u32, start: str, label: str, value: str) {
     v.input { v =>
         v.type_attr("range")
         v.attr("min", "0")
@@ -205,6 +209,7 @@ priv fn slider(mut v: web.View<StudyMsg>, last: u32, start: str, label: str, val
         v.attr("value", start)
         // Otherwise a reload could bring back a position the figure doesn't know about.
         v.attr("autocomplete", "off")
+        v.disabled(!ready)
         v.aria_label(label)
         v.aria("valuetext", value)
         v.on_input(.Slide)

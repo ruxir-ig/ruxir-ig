@@ -36,16 +36,17 @@ wasm() { blood build "$1.root" -o "target/$2.wasm" --emit cdylib --target wasm32
 tool() { blood build "$1.main" -o "target/$2"; }
 
 rm -f target/*.wasm target/resume target/site-build target/site-check
-quiet pune-wasm wasm pune_wasm pune &
-quiet sakuga-wasm wasm sakuga_wasm sakuga &
-quiet resume tool resume resume &
-quiet builder tool builder site-build &
-quiet site-check tool site_check site-check &
-wait
-# `wait` hides failures, so look for what each build should have left behind.
-for file in pune.wasm sakuga.wasm resume site-build site-check; do
-  [ -e "target/$file" ] || exit 1
-done
+builds=
+start() { quiet "$@" & builds="$builds $!"; }
+start pune-wasm wasm pune_wasm pune
+start sakuga-wasm wasm sakuga_wasm sakuga
+start resume tool resume resume
+start builder tool builder site-build
+start site-check tool site_check site-check
+# A plain `wait` would hide a failed build.
+failed=
+for build in $builds; do wait "$build" || failed=1; done
+[ -z "$failed" ]
 
 ./target/resume
 rm -rf dist

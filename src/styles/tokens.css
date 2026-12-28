@@ -2,7 +2,6 @@
   color-scheme: dark;
   /* Night coast: deep teal-navy, warm sunset accent */
   --bg: oklch(0.18 0.025 250);
-  --bg-elevated: oklch(0.24 0.03 250);
   --ink: oklch(0.93 0.01 95);
   --ink-muted: oklch(0.78 0.02 240);
   --ink-faint: oklch(0.62 0.02 240);
@@ -10,23 +9,6 @@
   --accent: oklch(0.72 0.14 45);
   --accent-soft: oklch(0.72 0.14 45 / 0.18);
   --glass: oklch(0.2 0.03 250 / 0.45);
-  --glass-border: oklch(0.93 0.01 95 / 0.12);
-  --hero-veil-side: oklch(0.18 0.025 250 / 0.35);
-  --hero-veil-end: var(--bg);
-  --shader-back: #141a28;
-  --theme-color: #141a28;
-
-  --shader-idle: #7a8898;
-  --shader-hydrous: #6aa8b0;
-  --shader-assetflow: #70a9a1;
-  --shader-auscult: #6a8a78;
-  --shader-candis: #c4784a;
-  --shader-dealflow: #c4974a;
-  --shader-firefox: #d4703c;
-  --shader-musetalk: #6a7a9a;
-  --shader-tracelink: #b88a5a;
-  --shader-sar: #7a8a6a;
-  --shader-other: #8a7a6a;
 
   --font-display: 'Instrument Serif', 'Times New Roman', serif;
   --font-mono: 'OpenMono Nerd', ui-monospace, monospace;
@@ -34,21 +16,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  --space-xs: 0.5rem;
-  --space-sm: 0.75rem;
-  --space-md: 1.25rem;
-  --space-lg: 2rem;
-  --space-xl: 3.5rem;
-  --space-2xl: 6rem;
-  --space-3xl: 9rem;
-
   --measure: 58ch;
-  --rail: min(780px, calc(100% - 2.5rem));
-  --page: min(780px, 100%);
-  --nav-h: 4rem;
-  --z-nav: 40;
-  --z-shader: 0;
-  --z-content: 1;
 
   /* Sakuga VFX controls — the site's Ink palette. :where(:root) defaults in the
      component files have zero specificity, so these win everywhere. */

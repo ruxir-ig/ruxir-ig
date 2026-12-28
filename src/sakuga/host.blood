@@ -8,6 +8,7 @@ priv fn measure(mut cmds: web.Cmds<LabMsg>) {
 }
 
 pub fn lab_init(mut s: LabState, mut cmds: web.Cmds<LabMsg>) {
+    s.ready = true
     cmds.set_doc_attr("data-theme", "dark")
     cmds.set_doc_attr("data-sakuga-theme", "ink")
     cmds.match_media(1, "(prefers-reduced-motion: reduce)")
@@ -15,6 +16,7 @@ pub fn lab_init(mut s: LabState, mut cmds: web.Cmds<LabMsg>) {
     cmds.subscribe(1, "visibility")
     cmds.subscribe(2, "scroll")
     cmds.subscribe(3, "resize")
+    cmds.subscribe(4, "keydown")
     cmds.observe_resize(1, ".lab")
     cmds.fonts_ready(1)
     measure(mut cmds)
@@ -163,6 +165,13 @@ pub fn lab_notify(mut s: LabState, ev: web.HostEvent, mut cmds: web.Cmds<LabMsg>
                 cmds.remove_doc_attr("class")
                 cmds.remove_doc_attr("data-scrolling")
             } else { cmds.set_doc_attr("class", "lenis lenis-smooth") }
+        },
+        // The browser scrolls for these keys, so stop following the wheel.
+        .WindowKey(_, key) => {
+            match key.key {
+                "Home" | "End" | "PageUp" | "PageDown" | "ArrowUp" | "ArrowDown" | " " => { s.scroll.active = false }
+                _ => (),
+            }
         },
         .WindowScroll(scroll) => {
             if !s.scroll.active {

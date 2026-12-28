@@ -233,7 +233,7 @@ priv fn slider_view(mut v: web.View<LabMsg>, s: LabState) {
             v.attr("step", "1")
             v.attr("value", "30")
             v.aria_label("Volume")
-            v.disabled(s.disabled[SLIDER])
+            v.disabled(!s.ready || s.disabled[SLIDER])
             v.on_input(.Change(SLIDER))
             v.on_change(.Change(SLIDER))
         }

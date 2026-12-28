@@ -6,10 +6,13 @@ namespace pune
 pub enum DeskMsg {
     /// Turn a card: its place on the page, and whether to show the back.
     Turn(u32, bool)
-    PointerOnTurn
+    /// A press on a turn button, and whether it came from a pointer.
+    TurnPress(bool)
     Focus(u32)
     Inspect(Origin)
-    AlbumPress
+    /// A pointer went down on a stamp.
+    Reach
+    AlbumRelease
     AlbumClick
     Viewer(ViewerMsg)
 }
@@ -19,6 +22,8 @@ pub struct DeskState {
     pub page: str
     /// `.None` until local storage has answered.
     pub stamps: Option<Collection> = .None
+    /// For dealing the first collection. `.None` until the first frame.
+    seed: Option<u64> = .None
     turned: [bool; 3] = [false, false, false]
     /// Cards that skip the rest of the deal because they got the focus.
     placed: [bool; 3] = [false, false, false]
@@ -27,9 +32,9 @@ pub struct DeskState {
     by_pointer: bool = false
     /// Part of the album's key, as in `Viewer`.
     album_generation: u32 = 0
-    pressed_outside: bool = false
-    /// The postcard just turned over, until its stamp is in the collection.
-    finding: Option<u32> = .None
+    released_outside: bool = false
+    /// Postcards turned over whose stamps aren't in the collection yet.
+    finding: Vec<u32> = []
     /// Stamps found during this visit.
     pops: u32 = 0
     viewer: Viewer = Viewer {}
@@ -51,18 +56,20 @@ pub fn desk_init(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
     cmds.storage_get(SAVED, COLLECTION_KEY)
     cmds.subscribe(TAB, "visibility")
     cmds.timeout(DEALT, 1400)
+    s.viewer.watch(mut cmds)
 }
 
 /// Position in `postcards()` of the page's first card.
 priv fn DeskState.first(s: DeskState) -> u32 { if s.page.is_empty() { 0 } else { 3 } }
 
-/// Adds the stamp of the postcard that was just turned over.
+/// Adds the stamps of the postcards that were just turned over.
 priv fn DeskState.collect(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
-    let .Some(position) = s.finding else { return }
     let .Some(known) = s.stamps else { return }
-    s.finding = .None
     let c = known.clone()
-    if !c.find(position) { return }
+    let is_new = false
+    for position in s.finding { if c.find(position) { is_new = true } }
+    s.finding.clear()
+    if !is_new { return }
     s.stamps = .Some(c)
     s.pops += 1
     s.save(mut cmds)
@@ -78,7 +85,7 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
             s.turned[card.to_u64()] = to_back
             // Another window may have saved more finds, so read them again before adding one.
             if to_back {
-                s.finding = .Some(s.first() + card)
+                s.finding.push(s.first() + card)
                 cmds.storage_get(SAVED, COLLECTION_KEY)
             }
             if !s.by_pointer {
@@ -87,8 +94,8 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
             }
             s.by_pointer = false
         }
-        .PointerOnTurn => {
-            s.by_pointer = true
+        .TurnPress(by_pointer) => {
+            s.by_pointer = by_pointer
             return false
         }
         .Focus(card) => {
@@ -96,14 +103,18 @@ pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web
             s.placed[card.to_u64()] = true
         }
         .Inspect(origin) => s.viewer.pick_up(origin, s.reduced, mut cmds),
-        .AlbumPress => {
+        .Reach => {
+            s.viewer.reach(web.PointerEvent.parse(ev.value))
+            return false
+        }
+        .AlbumRelease => {
             let p = web.PointerEvent.parse(ev.value)
-            s.pressed_outside = p.x < 0.0 || p.y < 0.0 || p.x > p.width || p.y > p.height
+            s.released_outside = p.x < 0.0 || p.y < 0.0 || p.x > p.width || p.y > p.height
             return false
         }
         .AlbumClick => {
-            if !s.pressed_outside { return false }
-            s.pressed_outside = false
+            if !s.released_outside { return false }
+            s.released_outside = false
             s.album_generation += 1
             cmds.focus_sel("[data-album-open]")
         }
@@ -121,14 +132,22 @@ pub fn desk_notify(mut s: DeskState, ev: web.HostEvent, mut cmds: web.Cmds<DeskM
         }
         .Storage(SAVED, json) => {
             if Collection.parse(json) is .Some(c) { s.stamps = .Some(c) }
-            if s.stamps is .None { cmds.raf(SEED_FRAME) }
+            if s.stamps is .None {
+                let .Some(seed) = s.seed else {
+                    cmds.raf(SEED_FRAME)
+                    return false
+                }
+                s.stamps = .Some(Collection.deal(seed))
+                s.save(mut cmds)
+            }
             s.collect(mut cmds)
         }
-        // The time of the first frame is the only thing here that differs between visits.
+        // The time of the first frame is the only thing here that differs between visits. In a
+        // background tab that frame can come late, so check first if another tab has dealt.
         .Frame(SEED_FRAME, frame) => {
-            s.stamps = .Some(Collection.deal((frame.now_ms * 1000.0).to_u64()))
-            s.save(mut cmds)
-            s.collect(mut cmds)
+            s.seed = .Some((frame.now_ms * 1000.0).to_u64())
+            cmds.storage_get(SAVED, COLLECTION_KEY)
+            return false
         }
         // Another tab, or the page this one was left for, may have found more stamps.
         .Visibility(true) => {
@@ -176,6 +195,7 @@ pub fn desk_draw(s: DeskState, mut v: web.View<DeskMsg>) {
     album(s, mut v)
     let lifted: Option<u64> = if s.viewer.origin is .Some(o) { s.stamp(o.position) } else { .None }
     s.viewer.draw(lifted, mut v)
+    sizer(mut v, if lifted is .Some(i) { STAMPS[i].ratio } else { "1" })
 }
 
 /// The two latest finds, which open the album.
@@ -231,7 +251,8 @@ priv fn turn_button(card: u32, to_back: bool, label: str, mut v: web.View<DeskMs
         v.type_attr("button")
         v.data("flip", "")
         v.aria_label(label)
-        v.on_pointer_down(.PointerOnTurn)
+        v.on_pointer_down(.TurnPress(true))
+        v.on_keydown(.TurnPress(false))
         v.on_click(.Turn(card, to_back))
         v.text(if to_back { "↶" } else { "↷" })
     }
@@ -281,6 +302,7 @@ priv fn inspect_button(mut v: web.View<DeskMsg>, from: Origin) {
     v.data("stamp", "${from.position}")
     v.aria("haspopup", "dialog")
     opens_dialog(mut v, "viewer")
+    v.on_pointer_down(.Reach)
     v.on_click(.Inspect(from))
 }
 
@@ -326,7 +348,7 @@ priv fn album(s: DeskState, mut v: web.View<DeskMsg>) {
         v.id("album")
         v.class("album-book")
         v.aria("labelledby", "book-title")
-        v.on_pointer_down(.AlbumPress)
+        v.on_pointer_up(.AlbumRelease)
         v.on_click(.AlbumClick)
         v.form { v =>
             v.attr("method", "dialog")

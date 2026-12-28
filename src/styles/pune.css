@@ -66,3 +66,7 @@ a, button { touch-action: manipulation; }
 }
 .pagination a,.links a,.refs a {display:inline-block; padding-block:.65rem; margin-block:-.65rem;}
 .pagination {display:flex; gap:1rem; justify-content:space-between; border-top:1px solid #6653384d; padding-top:1.3rem; margin-top:2.5rem; font-size:.93em; font-weight:600;}
+/* Mirrors the stage and the stamp of an open viewer, so the page can follow their sizes. */
+.sizer { position:fixed; inset:0; visibility:hidden; pointer-events:none; container-type:size; }
+.sizer span { display:block; width:min(86cqw, 66cqh * var(--ratio), 48rem); aspect-ratio:var(--ratio); }
+html:not(:has(:is(.viewer,.photo-viewer)[open])) .sizer { display:none; }

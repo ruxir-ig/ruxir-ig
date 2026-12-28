@@ -91,6 +91,8 @@ priv struct Scroll {
 }
 
 pub struct LabState {
+    /// The slider is disabled until the page can follow it.
+    ready: bool = false
     fx: Fx = Fx {}
     time: f32 = 0.0
     hidden: bool = false

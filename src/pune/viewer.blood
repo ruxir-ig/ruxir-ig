@@ -62,7 +62,7 @@ pub struct Viewer {
     tap: Option<Point> = .None
     on_paper: bool = false
     /// Last position of the mouse. Wheel events don't have one.
-    hover: Point = Point { x: 0.0, y: 0.0 }
+    hover: Option<Point> = .None
     stage: Point = Point { x: 0.0, y: 0.0 }
     paper: Point = Point { x: 0.0, y: 0.0 }
     line_height: f64 = 0.0
@@ -90,11 +90,21 @@ priv const PEN_MS: f64 = 1450.0
 priv const MAX_TILT: f64 = 36.0
 priv const MAX_SCALE: f64 = 5.0
 
+/// Reports the sizes of the stage and the stamp from now on. See `sizer`.
+pub fn Viewer.watch<M>(s: Viewer, mut cmds: web.Cmds<M>) {
+    let _ = s
+    cmds.observe_resize(STAGE_SIZE, ".sizer")
+    cmds.observe_resize(PAPER_SIZE, ".sizer span")
+}
+
+/// The pointer is about to pick a stamp up, and may then turn the wheel without moving.
+pub fn Viewer.reach(mut s: Viewer, p: web.PointerEvent) {
+    s.hover = .Some(Point { x: p.client_x, y: p.client_y })
+}
+
 /// Prepares the dialog. The button that sent the click then opens it.
 pub fn Viewer.pick_up<M>(mut s: Viewer, origin: Origin, reduced: bool, mut cmds: web.Cmds<M>) {
     s = Viewer { generation: s.generation, origin: .Some(origin), hover: s.hover }
-    cmds.observe_resize(STAGE_SIZE, ".stage")
-    cmds.observe_resize(PAPER_SIZE, ".specimen")
     if !reduced { cmds.raf(LIFT_FRAME) }
 }
 
@@ -112,7 +122,7 @@ priv fn Viewer.put_back<M>(mut s: Viewer, reduced: bool, mut cmds: web.Cmds<M>) 
 }
 
 priv fn Viewer.closed(mut s: Viewer) {
-    s = Viewer { generation: s.generation + 1, hover: s.hover }
+    s = Viewer { generation: s.generation + 1 }
 }
 
 priv fn Viewer.reset(mut s: Viewer) {
@@ -203,7 +213,7 @@ priv fn Viewer.lift_finger(mut s: Viewer, id: u32) -> bool {
 priv fn Viewer.point(mut s: Viewer, p: web.PointerEvent, reduced: bool) -> bool {
     if s.motion is .Returning { return false }
     let to = Point { x: p.client_x, y: p.client_y }
-    s.hover = to
+    s.hover = .Some(to)
     let .Some(i) = s.finger(p.pointer_id) else {
         // Only a mouse moves without a button or finger down.
         if p.buttons != 0 || !s.fingers.is_empty() || s.by_hand || s.scale != 1.0 || reduced
@@ -276,7 +286,7 @@ pub fn Viewer.on<M>(mut s: Viewer, msg: ViewerMsg, ev: web.Event, reduced: bool,
             s.stop_lift()
             let w = web.WheelEvent.parse(ev.value)
             let rate = if w.mode == 0 { 0.0025 } else { 0.07 }
-            s.zoom(std.f64.exp(-w.dy * rate), .Some(s.hover))
+            s.zoom(std.f64.exp(-w.dy * rate), s.hover)
         }
         .Key => {
             if !s.key(web.KeyEvent.parse(ev.value), reduced, mut cmds) { return false }
@@ -453,6 +463,18 @@ pub fn Viewer.draw(s: Viewer, stamp: Option<u64>, mut v: web.View<DeskMsg>) {
             }
         }
     }
+}
+
+/// An invisible copy of the stage and the stamp on it, without the stamp's transforms. It has a
+/// size only while a dialog is open. The runtime never lets go of an element whose size it
+/// reports, so this one stays while the dialogs come and go.
+pub fn sizer<M>(mut v: web.View<M>, ratio: str) {
+    let _ = v.open("div")
+    v.class("sizer")
+    let _ = v.open("span")
+    v.style_attr("--ratio:$ratio")
+    v.close()
+    v.close()
 }
 
 /// A stamp with its perforated edge. While the viewer holds it, its place stays empty.

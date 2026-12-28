@@ -1,0 +1,6 @@
+Package {
+    name: "site_check"
+    src: "."
+    entry: "site_check.main"
+    caps: [.Fs, .Stdio, .Env]
+}

@@ -10,5 +10,6 @@ Workspace {
         "src/builder",
         "src/resume",
         "src/typst_md",
+        "src/site_check",
     ]
 }

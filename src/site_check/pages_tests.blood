@@ -1,0 +1,67 @@
+namespace site_check
+
+test "canonical and Open Graph URLs are checked independently" {
+    let errors = Vec.new<str>()
+    let page = tags("<link href='$ORIGIN/about/' data-b='7' rel=canonical><meta content='$ORIGIN/about/' property='og:url'>")
+    sharing("about/", page, "", mut errors)
+    assert errors.is_empty()
+    sharing("work/", page, "noindex challenges.cloudflare.com /api/contact", mut errors)
+    assert errors.len() == 5
+}
+
+test "the five labels, Twitter, contact menu and PDF belong on About" {
+    let html = r##"<nav data-b="7" class="extra social">
+        <a aria-label="GitHub"></a><a aria-label="Twitter" href="https://x.com/ruchirkalokhe"></a>
+        <a aria-label="LinkedIn"></a><a href="/resume/ruchir-kalokhe.pdf" aria-label="Résumé"></a>
+        <button data-b="5" aria-label="Email"></button></nav>
+        <div id="contact-options"><div></div><a href="mailto:a@b"></a><button data-bw-copy="a@b"></button></div>"##
+    let errors = Vec.new<str>()
+    contacts("about/", tags(html), "a@b", mut errors)
+    contacts("about/", tags(html.replace("data-bw-copy", "data-copy")), "a@b", mut errors)
+    assert errors.is_empty()
+    contacts("work/", tags(html), "a@b", mut errors)
+    assert errors.len() == 1
+    errors.clear()
+    contacts("about/", tags(html.replace("GitHub", "Email").replace("x.com", "elsewhere").replace(".pdf", ".txt")), "wrong", mut errors)
+    assert errors.len() == 5
+    errors.clear()
+    contacts("", tags("<a href='mailto:a@b'>"), "a@b", mut errors)
+    assert errors.is_empty()
+    contacts("", tags(""), "a@b", mut errors)
+    assert errors.len() == 1
+}
+
+test "postcards must link in order and navigation must lead to the blog and archive" {
+    let html = r##"<section data-b="1" class="spread">
+        <div class="face front"><a data-b="3" href="/projects/"></a></div>
+        <div class="front"><a href="/work/"></a></div><div class="front"><a href="/about/"></a></div>
+        </section><a href="/blog/">Blog</a>"##
+    let errors = Vec.new<str>()
+    navigation("", tags(html), html, mut errors)
+    assert errors.is_empty()
+    navigation("", tags(html.replace("/work/", "/about/")), html, mut errors)
+    assert errors.len() == 1
+    navigation("projects/", tags(html), html, mut errors)
+    navigation("blog/", tags(html), html, mut errors)
+    assert errors.len() == 4
+}
+
+test "the archive requires all five names and three case study links" {
+    let errors = Vec.new<str>()
+    navigation("projects/all/", tags(""), "", mut errors)
+    assert errors.len() == 8
+}
+
+test "the redirect, rewrite, PDF signature and phone exclusions can fail separately" {
+    assert redirects(tags("<meta content='0;url=$PDF' http-equiv=refresh>"))
+    assert !redirects(tags("<a href='$PDF'>url=$PDF</a>"))
+    assert !redirects(tags("<meta content='0;url=$PDF.bak' http-equiv=refresh>"))
+    assert rewrite(r##"{"rewrites":[{"destination":"/resume/ruchir-kalokhe.pdf","source":"/resume"}]}"##)
+    assert !rewrite(r##"{"rewrites":[{"destination":"/other","source":"/resume"}]}"##)
+    assert !rewrite("{}")
+    assert is_pdf("%PDF-1.5")
+    assert !is_pdf("%PDF")
+    assert !is_pdf("<html>")
+    assert !private_phone("number +91x")
+    for s in ["tel:", "+91-8", "+91 8", "+918"] { assert private_phone(s) }
+}

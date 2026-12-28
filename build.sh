@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the site into dist/. Needs blood, clang, wasm-ld and typst on PATH.
-#   ./build.sh          check, lint, test, then build
-#   SKIP_CHECKS=1 ./build.sh   build only
+#   ./build.sh          check, lint, test, then build and verify dist
+#   SKIP_CHECKS=1 ./build.sh   build and verify dist
 set -eu
 cd "$(dirname "$0")"
 
@@ -37,3 +37,5 @@ quiet builder blood build builder.main -o target/site-build
 
 rm -rf dist
 ./target/site-build
+quiet site-check blood build site_check.main -o target/site-check
+./target/site-check

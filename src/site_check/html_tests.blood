@@ -1,0 +1,66 @@
+namespace site_check
+
+test "tag boundaries, raw scripts, boolean attributes and quoted values" {
+    let page = tags(r##"<!-- <a href='fake'> --><A data-b="7" hidden TITLE='1 > 0' HREF = /x?a=1&amp;b=2>ok</a><script>"<a>"</script>"##)
+    assert page.len() == 4
+    assert page[0].name == "a"
+    assert page[0].attrs.contains("hidden")
+    assert attr(page[0], "title") == "1 > 0"
+    assert attr(page[0], "href") == "/x?a=1&b=2"
+    assert page[1].closing
+    assert page[2].raw == "\"<a>\""
+    assert tags("<!-- no end").is_empty()
+    assert tags("<img src='unfinished").len() == 1
+}
+
+test "inline styles, stylesheets and srcset include every local reference" {
+    let page = tags(r##"<img src="first.png" srcset="one.png 1x, two.png 2x" style="background:URL(&quot;abc (new).png&quot;)">
+        <style>/* url(skip) */x{content:'url(skip)';cursor:url( /cursor.svg#id )}</style>
+        <a href='/page/'>link</a><div data-bw-src="/assets/app.wasm"></div>"##)
+    let expected: Vec<str> = ["first.png", "one.png", "two.png", "abc (new).png", "/cursor.svg#id", "/page/", "/assets/app.wasm"]
+    let refs = references(page)
+    assert refs == expected
+    let errors = Vec.new<str>()
+    assets("index.html", refs, Set.new<str>(), mut errors)
+    assert errors.len() == expected.len()
+}
+
+test "data URLs, descriptors and CSS strings do not create phantom files" {
+    let refs = Vec.new<str>()
+    srcset("data:image/png;base64,AAA 1x, a.png, b.png 2x", mut refs)
+    css_urls("a{background:url('../one file.png?v=1')}b{src:url(two.woff2)}", mut refs)
+    let expected: Vec<str> = ["data:image/png;base64,AAA", "a.png", "b.png", "../one file.png?v=1", "two.woff2"]
+    assert refs == expected
+    assert local_path("page.html", refs[0]) is .None
+    assert local_path("css/app.css", refs[3]) == .Some("one file.png")
+    assert local_path("css/app.css", refs[4]) == .Some("css/two.woff2")
+}
+
+test "URL resolution stays in the site and requires the target or directory index" {
+    for url in ["mailto:a@b", "https://other.test/", "//cdn.test/a", "tel:123", "#id", "?foo"] {
+        assert local_path("index.html", url) is .None
+    }
+    assert local_path("a/index.html", "../b%20c.png#x") == .Some("b c.png")
+    assert local_path("a/index.html", "/fonts/a.woff2?v=1") == .Some("fonts/a.woff2")
+    assert local_path("index.html", "$ORIGIN/blog/") == .Some("blog")
+    let files = Set.new<str>()
+    let _ = files.insert("blog/index.html")
+    let _ = files.insert("resume/ruchir-kalokhe.pdf")
+    assert exists(files, "blog")
+    assert exists(files, "resume")
+    assert !exists(files, "missing")
+    assert !exists(files, "")
+}
+
+test "only the two fingerprinted runtime scripts are allowed" {
+    assert runtime("assets/blood-dom.a12.js")
+    assert runtime("assets/blood-canvas2d.abcdef.js")
+    for bad in ["blood-dom.1.js", "assets/blood-dom.js", "assets/blood-dom..js", "assets/blood-dom.x/y.js", "extra.JS", "x.mjs", "x.cjs"] {
+        assert javascript(bad) && !runtime(bad)
+    }
+    let errors = Vec.new<str>()
+    script_errors("index.html", tags("<script src='/assets/blood-dom.abcd.js'></script><script type='application/ld+json'>{}</script>"), mut errors)
+    assert errors.is_empty()
+    script_errors("index.html", tags("<script>alert(1)</script><img onerror='x'><a href='javascript:y'><script src='//bad'></script>"), mut errors)
+    assert errors.len() == 4
+}

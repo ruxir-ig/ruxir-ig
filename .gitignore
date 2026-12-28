@@ -57,3 +57,8 @@ resume/main_research.pdf
 
 # Private build output
 resume/*.pdf
+
+# Blood
+.blood-web/
+.blood/
+target/

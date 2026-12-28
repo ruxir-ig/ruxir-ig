@@ -1,0 +1,14 @@
+/// Writes the static site to `dist/`.
+Package {
+    name: "builder"
+    src: "."
+    entry: "builder.main"
+    deps: [
+        Dep { name: "web", caps: [] }
+        Dep { name: "web_build", caps: [.Fs, .Stdio] }
+        Dep { name: "pune", caps: [] }
+        Dep { name: "sakuga", caps: [] }
+    ]
+    caps: [.Fs, .Stdio, .Env, .Process]
+    test_caps: []
+}

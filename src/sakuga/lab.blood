@@ -1,0 +1,25 @@
+/// The Motion Lab page (`/sakuga/`): one island that owns every control.
+namespace sakuga
+
+@derive(Copy, Eq, Show)
+pub enum LabMsg {
+    Boot
+}
+
+pub struct LabState {
+    pub booted: bool
+}
+
+pub fn lab_new(_init: str) -> LabState { LabState { booted: false } }
+
+pub fn lab_init(mut s: LabState, mut _cmds: web.Cmds<LabMsg>) { s.booted = true }
+
+pub fn lab_on(mut _s: LabState, move msg: LabMsg, _ev: web.Event, mut _cmds: web.Cmds<LabMsg>) -> bool {
+    match msg { .Boot => false }
+}
+
+pub fn lab_notify(mut _s: LabState, _ev: web.HostEvent, mut _cmds: web.Cmds<LabMsg>) -> bool { false }
+
+pub fn lab_draw(_s: LabState, mut v: web.View<LabMsg>) {
+    v.main_el { v => v.class("lab") }
+}

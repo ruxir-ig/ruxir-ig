@@ -1,0 +1,10 @@
+/// WebAssembly entry point for the islands in `pune`.
+Package {
+    name: "pune_wasm"
+    src: "."
+    entry: "pune_wasm.root"
+    deps: [Dep { name: "web", caps: [] }, Dep { name: "pune", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

@@ -1,0 +1,10 @@
+/// WebAssembly entry point for the islands in `sakuga`.
+Package {
+    name: "sakuga_wasm"
+    src: "."
+    entry: "sakuga_wasm.root"
+    deps: [Dep { name: "web", caps: [] }, Dep { name: "sakuga", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

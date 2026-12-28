@@ -1,0 +1,72 @@
+/// Builds the whole site into `dist/`. Run from the repository root by `build.sh`,
+/// after the WebAssembly islands are in `target/`.
+namespace builder
+
+priv const BLOOD_WEB_JS: str = ".blood-web/js"
+
+/// `<head>` shared by every page: title in lowercase for the tab, full title for link previews.
+pub fn page_head(site: web_build.Site, route: str, title: str, description: str, theme: str) -> web.Head {
+    let full = if title == pune.NAME { title.clone() } else { "$title — ${pune.NAME}" }
+    let canonical = site.canonical(route)
+    let image = site.canonical("/visuals/ruchir-card.jpg")
+    let alt = "Sunset over a coastal city with a palm tree and a camper in the foreground."
+    let h = web.Head.new(title.lower())
+    h.description = description.clone()
+    h.theme_color = theme.clone()
+    h.canonical = canonical.clone()
+    h.view_transitions = false
+    h.strict_csp = true
+    h.og = web.OgMeta {
+        title: full.clone(), description: description.clone(), site_name: "ruchir.dev", locale: "",
+        url: move canonical, image: image.clone(), image_type: "image/jpeg",
+        image_width: "1024", image_height: "512", image_alt: alt.clone(),
+    }
+    h.twitter = web.TwitterMeta {
+        title: move full, description: description.clone(), image: move image, image_alt: move alt,
+    }
+    h.favicon_png("/favicon.png", "128x128")
+    h.links.push(web.LinkTag { rel: "apple-touch-icon", href: "/favicon.png" })
+    h
+}
+
+priv fn sakuga_page(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let route = "/sakuga/"
+    let css = site.add_css_bundle("sakuga.css", ["src/styles/sakuga.css"])?
+    let wasm = site.add_asset("sakuga.wasm", "target/sakuga.wasm")?
+    let canvas = site.add_asset("blood-canvas2d.js", "$BLOOD_WEB_JS/blood-canvas2d.min.js")?
+    let v = web.View.new<web.NoMsg>()
+    let spec = web.IslandSpec { name: "lab", src: wasm, trigger: .Load }
+    v.island_of<web.NoMsg, sakuga.LabState, sakuga.LabMsg>(spec, sakuga.lab_new, sakuga.lab_draw)
+    let h = page_head(site, route, "Motion Lab", "", "#141a28")
+    h.stylesheet(css)
+    h.module_script(canvas)
+    site.add_page(route, web.Document.from_view(move h, v))
+}
+
+priv fn build_site() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let site = web_build.Site.new("dist")
+    site.origin = "https://www.ruchir.dev"
+    site.public_dir = "public"
+    site.runtime_file = "$BLOOD_WEB_JS/blood-dom.min.js"
+    site.emit_sitemap = false
+    site.emit_robots = false
+    site.emit_cf_headers = false
+    site.emit_manifest = false
+    sakuga_page(mut site)?
+    let report = site.build()?
+    std.sys.Stdio.write_out(report.format_table())?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            build_site()?
+            0u8
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("site build failed: $e")
+                1u8
+            }
+        }
+    }
+}

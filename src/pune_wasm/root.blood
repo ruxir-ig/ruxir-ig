@@ -1,0 +1,5 @@
+/// Browser entry points for the islands in `pune`.
+namespace pune_wasm
+
+@export("bw_root")
+pub fn root(_flag: u32) -> u32 { 0x4257_4f50u32 }

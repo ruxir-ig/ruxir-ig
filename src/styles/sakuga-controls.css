@@ -1,0 +1,636 @@
+canvas.sakuga-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; }
+.sk svg { display: inline; max-width: none; }
+.sk {
+  display: inline-block;
+  position: relative;
+  isolation: isolate;
+  vertical-align: middle;
+  color: var(--sk-ink);
+  font: 500 15px/1.4 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sk[hidden] {
+  display: none;
+}
+
+.sk * {
+  box-sizing: border-box;
+}
+
+.sk button,
+.sk input {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sk :focus-visible {
+  outline: 2.5px solid var(--sk-acc);
+  outline-offset: 3px;
+}
+
+.sk canvas.back {
+  position: absolute;
+  left: -160px;
+  top: -160px;
+  width: calc(100% + 320px);
+  height: calc(100% + 320px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.sk-button .btn {
+  position: relative;
+  padding: 14px 30px;
+  border: var(--sk-bw) solid var(--sk-btn-line);
+  border-radius: var(--sk-r);
+  background: var(--sk-card);
+  color: var(--sk-ink);
+  font: italic 800 19px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.01em;
+  box-shadow: var(--sk-btn-sh);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  will-change: transform;
+}
+
+.sk-button .btn.alt {
+  border-color: var(--sk-alt-line);
+  box-shadow: var(--sk-alt-sh);
+}
+
+.sk-button .btn.inv {
+  background: var(--sk-ink);
+  color: var(--sk-card);
+  box-shadow: none;
+}
+
+.sk-button .btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.sk-button .ok {
+  display: inline-block;
+  width: calc(var(--ok, 0) * 24px);
+  height: 18px;
+  margin-left: calc(var(--ok, 0) * 6px);
+  vertical-align: -2px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--sk-acc);
+  stroke-width: 4.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scale(var(--ok, 0));
+}
+
+.sk-checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sk-checkbox input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.sk-checkbox .box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 9px;
+  background: var(--sk-card);
+  box-shadow: var(--sk-sh);
+  will-change: transform;
+}
+
+.sk-checkbox svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--sk-tick);
+  stroke-width: 4.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset .24s cubic-bezier(.2, .9, .3, 1) .08s;
+}
+
+.sk-checkbox input:checked + .box svg {
+  stroke-dashoffset: 0;
+}
+
+.sk-checkbox input:focus-visible + .box {
+  outline: 2.5px solid var(--sk-acc);
+  outline-offset: 3px;
+}
+
+.sk-checkbox[disabled] label {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.sk-input input {
+  width: var(--sk-input-width, 230px);
+  max-width: 100%;
+  padding: 13px 16px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: var(--sk-r);
+  background: var(--sk-card);
+  box-shadow: var(--sk-sh);
+  font-weight: 600;
+  font-size: 16px;
+  outline: none;
+  caret-color: var(--sk-ink);
+  will-change: transform;
+}
+
+.sk-input input::placeholder {
+  color: var(--sk-dim);
+}
+
+.sk-input input:disabled {
+  opacity: .5;
+}
+
+.sk-progress {
+  display: block;
+  width: var(--sk-progress-width, 280px);
+  max-width: 100%;
+}
+
+.sk-progress .prog {
+  position: relative;
+  padding-top: 70px;
+}
+
+.sk-progress[demo] .prog {
+  cursor: pointer;
+}
+
+.sk-progress .bar {
+  position: relative;
+  height: 38px;
+  border: 4px solid var(--sk-ink);
+  border-radius: 19px;
+  background: var(--sk-card);
+  overflow: hidden;
+}
+
+.sk-progress .bar i {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: calc(var(--v, 0) * 100%);
+  background: var(--sk-fill);
+}
+
+.sk-progress .bar i::before,
+.sk-progress .bar i::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  height: 11px;
+  width: 9px;
+  background: #fff;
+  border-radius: 2px;
+  transform: skewX(-28deg);
+  left: 22px;
+  opacity: .92;
+}
+
+.sk-progress .bar i::after {
+  left: 37px;
+  width: 6px;
+}
+
+.sk-progress .pct {
+  display: table;
+  margin: 64px auto 0;
+  padding: 3px 13px 4px;
+  border: 2.5px solid var(--sk-ink);
+  background: var(--sk-card);
+  box-shadow: 5px 5px 0 var(--sk-fill);
+  transform: skewX(-12deg);
+  font: italic 900 21px/1.1 "Marker Felt", "Chalkboard SE", "Comic Sans MS", -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.sk-radio.sk {
+  display: grid;
+  gap: 12px;
+}
+
+.sk-radio label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sk-radio input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.sk-radio .dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 50%;
+  background: var(--sk-card);
+  will-change: transform;
+}
+
+.sk-radio .dot::after {
+  content: "";
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--sk-pri);
+  scale: var(--d, 0);
+}
+
+.sk-radio input:focus-visible + .dot {
+  outline: 2.5px solid var(--sk-acc);
+  outline-offset: 3px;
+}
+
+.sk-radio[disabled] label {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.sk-rating .stars {
+  display: flex;
+}
+
+.sk-rating button {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.sk-rating button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.sk-rating svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--sk-card);
+  stroke: var(--sk-ink);
+  stroke-width: 2.3;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.sk-rating .lit svg {
+  fill: var(--sk-pri);
+}
+
+.sk-slider {
+  margin: 30px 0 0;
+}
+
+.sk-slider .sld {
+  position: relative;
+  width: var(--sk-slider-width, 230px);
+  max-width: 100%;
+  height: 46px;
+}
+
+.sk-slider .trk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  height: 14px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 7px;
+  background: var(--sk-card);
+  overflow: hidden;
+}
+
+.sk-slider .trk i {
+  display: block;
+  height: 100%;
+  width: calc(var(--v, 0) * 100% + 6px);
+  max-width: 100%;
+  background: var(--sk-pri);
+}
+
+.sk-slider .th {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  border: var(--sk-bw) solid var(--sk-ink);
+  will-change: transform;
+}
+
+.sk-slider .val {
+  position: absolute;
+  top: -30px;
+  left: -9px;
+  min-width: 46px;
+  padding: 3px 4px;
+  border: 2.6px solid var(--sk-ink);
+  border-radius: 9px;
+  background: var(--sk-card);
+  text-align: center;
+  font: 800 13px/1.1 -apple-system, "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+  transform-origin: 50% 160%;
+  will-change: transform;
+}
+
+.sk-slider .val::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--sk-ink);
+}
+
+.sk-slider input {
+  position: absolute;
+  inset: -8px 0;
+  width: 100%;
+  height: calc(100% + 16px);
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.sk-slider input:disabled {
+  cursor: not-allowed;
+}
+
+.sk-slider[disabled] .sld {
+  opacity: .5;
+}
+
+.sk-slider .sld:has(input:focus-visible) {
+  outline: 2.5px solid var(--sk-acc);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+.sk-tabs {
+  margin-top: 10px;
+}
+
+.sk-tabs .tabs {
+  position: relative;
+  display: flex;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 12px;
+  background: var(--sk-card);
+  box-shadow: var(--sk-sh);
+}
+
+.sk-tabs .ind {
+  position: absolute;
+  top: -11px;
+  bottom: -1px;
+  left: 0;
+  width: 76px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-bottom: 0;
+  border-radius: 13px 13px 0 0;
+  background: var(--sk-card);
+  margin: 0 0 0 calc(var(--sk-bw) * -1);
+  will-change: transform, width;
+}
+
+.sk-tabs button {
+  position: relative;
+  padding: 10px 15px;
+  border: 0;
+  border-left: 2.4px solid var(--sk-ink);
+  background: none;
+  font: 600 15px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: translate .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+
+.sk-tabs button:first-of-type {
+  border-left-color: transparent;
+}
+
+.sk-tabs button[aria-selected=true] {
+  font-weight: 800;
+  translate: 0 -5px;
+  border-left-color: transparent;
+}
+
+.sk-tabs button[aria-selected=true] + button {
+  border-left-color: transparent;
+}
+
+.sk-toast {
+  width: 236px;
+  height: 56px;
+}
+
+.sk-toast .toast {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 236px;
+  padding: 12px 14px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: var(--sk-r);
+  background: var(--sk-card);
+  box-shadow: var(--sk-sh);
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.sk-toast .toast.on {
+  visibility: visible;
+}
+
+.sk-toast .ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sk-pri);
+  border: 2.4px solid var(--sk-ink);
+}
+
+.sk-toast .ic svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--sk-on-pri);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sk-toast .msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-toast .x {
+  margin-left: auto;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-weight: 900;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sk-toggle {
+  width: 108px;
+  height: 54px;
+  margin: 89px 21px 20px;
+}
+
+.sk-toggle .tog {
+  position: relative;
+  display: block;
+  width: 108px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 27px;
+  background: none;
+  cursor: pointer;
+}
+
+.sk-toggle .tog:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.sk-toggle .sheet {
+  background: url(/sakuga/frames.webp) 0 0 / 1200px 975px no-repeat;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 162.5px;
+  margin: -115.6px 0 0 -75px;
+  pointer-events: none;
+}
+
+.sk-tooltip {
+  margin-top: 60px;
+}
+
+.sk-tooltip .tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 16px);
+  width: max-content;
+  max-width: 220px;
+  min-width: 120px;
+  padding: 11px 14px;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 13px;
+  background: var(--sk-card);
+  box-shadow: var(--sk-sh);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  translate: -50% 0;
+  transform-origin: 50% 120%;
+  transform: scale(0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.sk-tooltip .tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  border-top: 12px solid var(--sk-ink);
+}
+
+.sk-tooltip .tip::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 4.5px);
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top: 8.5px solid var(--sk-card);
+  z-index: 1;
+}
+
+.sk-tooltip .help {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: var(--sk-bw) solid var(--sk-ink);
+  border-radius: 50%;
+  background: var(--sk-card);
+  box-shadow: 4px 5px 0 var(--sk-soft);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* Initial positions before the first animation frame. */
+.sk-slider .sld { --v: .3; }
+.sk-slider .th, .sk-slider .val { transform: translateX(60.6px); }
+.sk-input .mirror { position: absolute; visibility: hidden; white-space: pre; font-weight: 600; font-size: 16px; }
+.sk-radio input:checked + .dot { --d: 1; }

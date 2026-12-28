@@ -1,25 +1,218 @@
-/// The Motion Lab page (`/sakuga/`): one island that owns every control.
 namespace sakuga
+
+priv const PRIMARY: u64 = 0
+priv const SECONDARY: u64 = 1
+priv const TOGGLE: u64 = 2
+priv const SLIDER: u64 = 3
+priv const CHECK: u64 = 4
+priv const RADIO: u64 = 5
+priv const INPUT: u64 = 6
+priv const TABS: u64 = 7
+priv const PROGRESS: u64 = 8
+priv const RATING: u64 = 9
+priv const SAVE: u64 = 10
+priv const HELP: u64 = 11
 
 @derive(Copy, Eq, Show)
 pub enum LabMsg {
-    Boot
+    Theme(bool)
+    Wheel
+    Press(u64)
+    Release(u64)
+    Activate(u64)
+    Change(u64)
+    Focus
+    PickTab(u64)
+    TabKey(u64)
+    Rate(u64)
+    RateKey
+    Dismiss
+    Hint
+    HintKey
+}
+
+@derive(Copy)
+priv struct Rect {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    w: f32 = 0.0
+    h: f32 = 0.0
+}
+
+@derive(Copy)
+priv struct Squash {
+    press: Spring = spring(1.0, 520.0, 15.0)
+    pop: Spring = spring(1.0, 300.0, 12.0)
+    tilt: Spring = spring(0.0, 260.0, 10.0)
+    moving: bool = false
+}
+
+@derive(Copy)
+priv struct Toast {
+    phase: u8 = 0
+    landed: f32 = 0.0
+    slide: Spring = spring(-280.0, 280.0, 18.0)
+    scale: Spring = spring(1.0, 420.0, 26.0)
+}
+
+@derive(Copy)
+priv struct Slider {
+    value: u64 = 30
+    pos: Spring = spring(0.3, 420.0, 30.0)
+    peak: f32 = 0.0
+    acc: f32 = 0.0
+    said: f32 = 0.0
+}
+
+priv struct Tabs {
+    selected: u64 = 0
+    dir: f32 = 1.0
+    pending: bool = false
+    x: Spring = spring(0.0, 320.0, 23.0)
+    width: Spring = spring(80.0, 320.0, 26.0)
+    up: Spring = spring(0.0, 420.0, 13.0)
+}
+
+priv struct Rating {
+    score: u64 = 0
+    lit: u64 = 0
+    next: f32 = 0.0
+    stars: [Spring; 5] = [spring(1.0, 560.0, 12.0); 5]
+}
+
+@derive(Copy)
+priv struct Scroll {
+    y: f32 = 0.0
+    target: f32 = 0.0
+    limit: f32 = 0.0
+    active: bool = false
+    idle: f32 = 0.0
+    gecko: bool = false
 }
 
 pub struct LabState {
-    pub booted: bool
+    fx: Fx = Fx {}
+    time: f32 = 0.0
+    hidden: bool = false
+    frame_pending: bool = false
+    height: f32 = 0.0
+    offset: f32 = 0.0
+    viewport: f32 = 0.0
+    scroll: Scroll = Scroll {}
+    rects: [Rect; 12] = [Rect {}; 12]
+    tab_rects: [Rect; 3] = [Rect {}; 3]
+    toast_box: Rect = Rect {}
+    disabled: [bool; 12] = [false; 12]
+    said: Vec<str> = Vec.filled<str>(12, "")
+    buttons: [Squash; 12] = [Squash {}; 12]
+    ok: Spring = spring(0.0, 420.0, 14.0)
+    impact: f32 = 10.0
+    hold: f32 = 0.0
+    origin: Rect = Rect {}
+    toggle: bool = false
+    flip: f32 = 2.0
+    slider: Slider = Slider {}
+    checked: bool = false
+    box: Spring = spring(1.0, 600.0, 13.0)
+    radio_b: bool = false
+    dots: [Spring; 2] = [spring(1.0, 520.0, 14.0), spring(0.0, 520.0, 14.0)]
+    input: str = ""
+    prefix: str = ""
+    field: Spring = spring(1.0, 700.0, 16.0)
+    tabs: Tabs = Tabs {}
+    progress: Progress = Progress {}
+    rating: Rating = Rating {}
+    toast: Toast = Toast {}
+    hint: bool = false
+    tip: Spring = spring(0.0, 460.0, 15.0)
+    hint_delay: f32 = 0.0
 }
 
-pub fn lab_new(_init: str) -> LabState { LabState { booted: false } }
+pub fn lab_new(_init: str) -> LabState { LabState {} }
 
-pub fn lab_init(mut s: LabState, mut _cmds: web.Cmds<LabMsg>) { s.booted = true }
 
-pub fn lab_on(mut _s: LabState, move msg: LabMsg, _ev: web.Event, mut _cmds: web.Cmds<LabMsg>) -> bool {
-    match msg { .Boot => false }
-}
-
-pub fn lab_notify(mut _s: LabState, _ev: web.HostEvent, mut _cmds: web.Cmds<LabMsg>) -> bool { false }
-
-pub fn lab_draw(_s: LabState, mut v: web.View<LabMsg>) {
-    v.main_el { v => v.class("lab") }
+pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cmds<LabMsg>) -> bool {
+    let id = match msg {
+        .Press(i) | .Release(i) | .Activate(i) | .Change(i) => i,
+        .Focus => INPUT,
+        .PickTab(_) | .TabKey(_) => TABS,
+        .Rate(_) | .RateKey => RATING,
+        .Hint | .HintKey => HELP,
+        .Theme(_) | .Wheel | .Dismiss => 12u64,
+    }
+    if id < 12 && s.disabled[id] { return false }
+    match msg {
+        .Theme(original) => {
+            s.fx.original = original
+            cmds.set_doc_attr("data-sakuga-theme", if original { "original" } else { "ink" })
+            measure(mut cmds)
+        },
+        .Wheel => {
+            let wheel = web.WheelEvent.parse(ev.value)
+            if s.fx.calm || s.hidden || wheel.mods & 2u32 != 0 || wheel.dy == 0.0 { return false }
+            cmds.prevent_default()
+            let q = if wheel.mode == 1 { 100.0f32 / 6.0 } else if wheel.mode == 2 { s.viewport } else { 1.0 }
+            let delta = wheel.dy.to_f32() * q * (if s.scroll.gecko { 0.85 } else { 1.0 })
+            let y = if s.scroll.active { s.scroll.target } else { s.scroll.y }
+            s.scroll.target = min(s.scroll.limit, max(0.0, y + delta))
+            s.scroll.active = true
+            return false
+        },
+        .Press(i) => {
+            let p = web.PointerEvent.parse(ev.value)
+            s.fx.seed = s.fx.seed ^ (p.client_x * 4096.0 + p.client_y).to_u32()
+            press(mut s, i)
+            return false
+        },
+        .Release(i) => {
+            s.buttons[i].press.to = 1.0
+            if i == HELP && (ev.kind == web.EVENT_POINTER_LEAVE || ev.kind == web.EVENT_BLUR) {
+                hint(mut s, false)
+                if ev.kind == web.EVENT_POINTER_LEAVE { s.said[HELP] = "" }
+                return true
+            }
+            return false
+        },
+        .Activate(i) => {
+            if i == PRIMARY { impact(mut s); cmds.timeout(1, 760) }
+            else if i == SECONDARY || i == SAVE { secondary(mut s, i, mut cmds) }
+            else if i == TOGGLE {
+                s.toggle = !s.toggle
+                s.flip = if s.fx.calm { 2.0 } else { 0.0 }
+                s.said[i] = feedback(s.toggle)
+                flip_frame(s, mut cmds)
+            } else if i == PROGRESS {
+                reset_progress(mut s.progress)
+                s.said[i] = "loading again…"
+            } else if i == HELP { hint(mut s, true) }
+        },
+        .Change(i) => {
+            if i == SLIDER { change_slider(mut s, ev.value, ev.kind == web.EVENT_CHANGE) }
+            else if i == CHECK { check_box(mut s, ev.value == "1") }
+            else if i == RADIO { plan(mut s, ev.value == "b") }
+            else if i == INPUT { text_change(mut s, ev.value, mut cmds) }
+        },
+        .Focus => { focus_field(mut s); return false },
+        .PickTab(i) => pick_tab(mut s, i, mut cmds),
+        .TabKey(i) => {
+            let .Some(n) = tab_key(i, web.KeyEvent.parse(ev.value).key) else { return false }
+            cmds.prevent_default()
+            pick_tab(mut s, n, mut cmds)
+            cmds.focus_sel("#tab-$n")
+        },
+        .Rate(n) => rate(mut s, if n == s.rating.score { 0 } else { n }),
+        .RateKey => {
+            let .Some(n) = rating_key(s.rating.score, web.KeyEvent.parse(ev.value).key) else { return false }
+            cmds.prevent_default()
+            rate(mut s, n)
+            cmds.focus_sel("#star-$n")
+        },
+        .Dismiss => dismiss(mut s.toast, mut s.fx, s.toast_box),
+        .Hint => hint(mut s, true),
+        .HintKey => {
+            if web.KeyEvent.parse(ev.value).key == "Escape" { hint(mut s, false) }
+            return false
+        },
+    }
+    true
 }

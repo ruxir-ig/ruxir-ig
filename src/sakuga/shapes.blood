@@ -1,0 +1,278 @@
+namespace sakuga
+
+priv fn stroke(mut g: web.Canvas2d, color: str, width: f32) {
+    g.stroke_style(color)
+    g.line_width(width)
+    g.stroke()
+}
+
+priv fn fill(mut g: web.Canvas2d, color: str) {
+    g.fill_style(color)
+    g.fill()
+}
+
+// Paths in Canvas2D retain the transform in effect when each point was added.
+// Replay the outline under a translation to expose the shadow inside the clip.
+priv fn shade(mut g: web.Canvas2d, p: Palette, lw: f32, dx: f32, dy: f32,
+              path: (mut web.Canvas2d) -> ()) {
+    path(mut g)
+    stroke(mut g, p.line, lw * 2.0)
+    g.save()
+    g.clip()
+    g.fill_style(p.shade)
+    g.fill_rect(-10000.0, -10000.0, 20000.0, 20000.0)
+    g.translate(dx, dy)
+    path(mut g)
+    fill(mut g, p.fill)
+    g.restore()
+}
+
+@derive(Copy)
+priv struct Circle { x: f32, y: f32, r: f32 }
+
+priv fn blob(mut g: web.Canvas2d, p: Palette, cs: [Circle], lw: f32, light: f32, deep: f32, arcs: bool) {
+    let r = cs[0].r * deep
+    shade(mut g, p, lw, light * r * 0.2, -r * 0.26) { g =>
+        g.begin_path()
+        for c in cs {
+            if c.r > 0.3 {
+                g.move_to(c.x + c.r, c.y)
+                g.arc(c.x, c.y, c.r, 0.0, TAU, false)
+            }
+        }
+    }
+    if arcs {
+        g.begin_path()
+        for c in cs {
+            if c.r > 3.0 {
+                g.move_to(c.x + cos(-2.7) * c.r, c.y + sin(-2.7) * c.r)
+                g.arc(c.x, c.y, c.r, -2.7, -0.5, false)
+            }
+        }
+        stroke(mut g, p.line, lw * 0.75)
+    }
+}
+
+priv fn cloud(mut g: web.Canvas2d, p: Palette, e: Effect, k: f32, b: Puff) {
+    let seed = e.seed
+    let t = e.t
+    let sc = back(t / 0.22) * (1.0 - ease_in((k - 0.55) / 0.45))
+    let out = ease_out(k)
+    let x = b.vx * out * b.life
+    let y = b.vy * out * b.life
+    let cs = Vec.with_capacity<Circle>(b.n + 1)
+    cs.push(Circle { x, y: y - out * 5.0, r: b.size * sc * (1.0 + sin(t * 9.0) * 0.05) })
+    for i in 0..b.n {
+        let a = i.to_f32() / b.n.to_f32() * TAU + rnd(mut seed, 0.0, 0.6)
+        let d = rnd(mut seed, 0.25, 0.9) * b.size * (0.5 + out * 0.9)
+        let r = rnd(mut seed, 0.55, 1.0) * b.size
+        let ph = rnd(mut seed, 0.0, TAU)
+        let speed = rnd(mut seed, 0.6, 1.3)
+        let angle = a + t * 0.9 * speed
+        cs.push(Circle { x: x + cos(angle) * d, y: y + sin(angle) * d - out * 5.0 * speed,
+                         r: r * sc * (1.0 + sin(t * 9.0 + ph) * 0.05) })
+    }
+    blob(mut g, p, cs, 1.5, 0.5, 1.5, b.size > 6.5)
+}
+
+priv fn star(mut g: web.Canvas2d, start: u32, n: u64, radius: f32, rot: f32, hollow: f32) {
+    let seed = start
+    g.begin_path()
+    for i in 0..n {
+        let a = rot + i.to_f32() / n.to_f32() * TAU
+        let r = radius * (if i % 2 == 1 { rnd(mut seed, 0.34, 0.5) * hollow } else { rnd(mut seed, 0.75, 1.15) })
+        g.line_to(cos(a) * r, sin(a) * r)
+    }
+    g.close_path()
+}
+
+priv fn burst(mut g: web.Canvas2d, p: Palette, start: u32, k: f32, radius: f32, spikes: u64) {
+    let seed = start
+    let r = radius * ease_out(k / 0.3)
+    let hollow = 1.0 + ease_in((k - 0.35) / 0.65) * 1.3
+    let r0 = r * 0.6 * min(1.9, hollow)
+    let rot = rnd(mut seed, 0.0, TAU)
+    g.begin_path()
+    for i in 0u64..8 {
+        let a = i.to_f32() / 8.0 * TAU + rnd(mut seed, 0.0, 0.5)
+        let len = r * rnd(mut seed, 1.25, 1.75)
+        let w = rnd(mut seed, 0.03, 0.055)
+        g.move_to(cos(a - w) * r0, sin(a - w) * r0)
+        g.line_to(cos(a) * len, sin(a) * len)
+        g.line_to(cos(a + w) * r0, sin(a + w) * r0)
+    }
+    fill(mut g, p.accent)
+    star(mut g, seed, spikes * 2, r * 1.16, rot + 0.19, hollow)
+    fill(mut g, p.shade)
+    stroke(mut g, p.line, 1.2)
+    shade(mut g, p, 1.4, -2.1, -3.0) { g => star(mut g, seed, spikes * 2, r * 0.84, rot, hollow) }
+}
+
+priv fn crystal(mut g: web.Canvas2d, p: Palette, start: u32, sc: f32, pebble: bool) {
+    let seed = start
+    let pts: [(f32, f32); 5] = if pebble {
+        [(-1.0, 0.4), (-0.5, -0.8), (0.5, -1.0), (1.0, 0.1), (0.3, 0.9)]
+    } else { [(-1.4, 0.1), (-0.6, -0.7), (1.2, -0.45), (1.5, 0.15), (0.4, 0.75)] }
+    for i in 0u64..5 {
+        let x = pts[i].0 * sc * rnd(mut seed, 0.8, 1.2)
+        let y = pts[i].1 * sc * rnd(mut seed, 0.8, 1.2)
+        pts[i] = (x, y)
+    }
+    let off = sc * (if pebble { 0.5 } else { 0.45 })
+    shade(mut g, p, 1.1, -off * 0.7, -off) { g =>
+        g.begin_path()
+        for q in pts { g.line_to(q.0, q.1) }
+        g.close_path()
+    }
+    if !pebble && sc > 2.5 {
+        g.begin_path()
+        g.move_to(pts[1].0, pts[1].1)
+        g.line_to(pts[4].0, pts[4].1)
+        stroke(mut g, p.line, 0.9)
+    }
+}
+
+priv fn slash(mut g: web.Canvas2d, p: Palette, k: f32, len: f32, angle: f32, thick: f32, purple: bool) {
+    let head = ease_out(k / 0.42)
+    let tail = ease_in((k - 0.22) / 0.78)
+    if head - tail < 0.01 { return }
+    let r = len * 0.9
+    let a = angle - PI * 0.5
+    g.translate(-cos(a) * r * 0.86, -sin(a) * r * 0.86)
+    for pass in 0u64..3 {
+        let width = if pass == 1 { thick * 0.42 } else { thick }
+        g.begin_path()
+        for i in 0u64..54 {
+            let q = (if i < 27 { i } else { 53 - i }).to_f32() / 26.0
+            let theta = a - 0.62 + 1.24 * (tail + (head - tail) * q)
+            let rr = if i < 27 { r } else { r - width * std.f32.pow(max(0.0, sin(q * PI)), 0.7) }
+            g.line_to(cos(theta) * rr, sin(theta) * rr)
+        }
+        g.close_path()
+        if pass == 2 { stroke(mut g, p.line, 1.3) }
+        else if pass == 1 { fill(mut g, p.fill) }
+        else if purple { fill(mut g, "#b8b3ff") }
+        else { fill(mut g, p.accent) }
+    }
+}
+
+priv fn donut(mut g: web.Canvas2d, p: Palette, e: Effect, k: f32, radius: f32, vx: f32, vy: f32) {
+    let sc = back(e.t / 0.22) * (1.0 - ease_in((k - 0.6) / 0.4))
+    if sc < 0.03 { return }
+    let seed = e.seed
+    let phase = rnd(mut seed, 0.0, TAU) + e.t * 2.0
+    g.translate(vx * ease_out(k) * e.life, vy * ease_out(k) * e.life)
+    shade(mut g, p, 1.5, radius * 0.06, -radius * 0.2) { g =>
+        g.begin_path()
+        // Reverse the inner contour so nonzero winding leaves a hole.
+        for inner in [false, true] {
+            let m = if inner { 0.42 + 0.22 * k } else { 1.0 }
+            let bump: f32 = if inner { 0.05 } else { 0.09 }
+            for i in 0u64..=48 {
+                let a = (if inner { 48 - i } else { i }).to_f32() / 48.0 * TAU
+                let rr = radius * sc * m * (1.0 + bump * sin(a * 9.0 + phase))
+                let x = cos(a) * rr
+                let y = sin(a) * rr * 0.52
+                let u = x * cos(-0.25) - y * sin(-0.25)
+                let v = x * sin(-0.25) + y * cos(-0.25)
+                if i == 0 { g.move_to(u, v) } else { g.line_to(u, v) }
+            }
+        }
+    }
+}
+
+priv fn sparkle(mut g: web.Canvas2d, p: Palette, r: f32, check: bool) {
+    let q = r * (if check { 0.14 } else { 0.16 })
+    let w = r * (if check { 0.75 } else { 0.7 })
+    g.begin_path()
+    g.move_to(0.0, -r)
+    g.quad_to(q, -q, w, 0.0)
+    g.quad_to(q, q, 0.0, r)
+    g.quad_to(-q, q, -w, 0.0)
+    g.quad_to(-q, -q, 0.0, -r)
+    fill(mut g, p.fill)
+    if check { stroke(mut g, p.ink, 2.4) } else { stroke(mut g, p.accent, 2.0) }
+}
+
+priv fn fan(mut g: web.Canvas2d, p: Palette, k: f32, b: Ticks) {
+    let r0 = b.r + b.len * ease_in((k - 0.4) / 0.6) * 1.25
+    let r1 = b.r + b.len * ease_out(k / 0.5) * 1.25
+    if r1 - r0 < 0.6 { return }
+    let w = 0.07 + 2.2 / (r1 + 8.0)
+    g.begin_path()
+    for i in 0..b.n {
+        let a = b.dir + (i.to_f32() - (b.n.to_f32() - 1.0) * 0.5) * b.fan
+        g.move_to(cos(a) * r0, sin(a) * r0)
+        g.line_to(cos(a - w) * r1, sin(a - w) * r1)
+        g.line_to(cos(a + w) * r1, sin(a + w) * r1)
+        g.close_path()
+    }
+    fill(mut g, p.accent)
+}
+
+priv fn streaks(mut g: web.Canvas2d, p: Palette, start: u32, k: f32, b: Lines) {
+    let seed = start
+    g.rotate(b.dir)
+    for _ in 0..b.n {
+        let y = rnd(mut seed, -b.spread, b.spread)
+        let len = b.len * rnd(mut seed, 0.5, 1.3)
+        let d = rnd(mut seed, 0.0, 0.25)
+        let width = rnd(mut seed, 1.0, 2.6)
+        let t = unit((k - d) / (1.0 - d))
+        if t > 0.0 {
+            g.begin_path()
+            g.move_to(len * ease_in(t) * 1.4, y)
+            g.line_to(len * (0.2 + ease_out(t) * 1.2), y)
+            stroke(mut g, p.line, width * (1.0 - ease_in(t)))
+        }
+    }
+}
+
+priv fn paint_effect(mut g: web.Canvas2d, p: Palette, e: Effect, mut baked: [bool; 12]) {
+    let t = e.t
+    let k = t / e.life
+    g.save()
+    g.translate(e.x, e.y)
+    match e.mark {
+        .Cloud(b) => cloud(mut g, p, e, k, b),
+        .Fan(b) => fan(mut g, p, k, b),
+        .Streaks(b) => streaks(mut g, p, e.seed, k, b),
+        .Chip(a, v, size, spin, grav) => {
+            g.translate(cos(a) * v * t, sin(a) * v * t + grav * t * t)
+            g.rotate(spin * t + a)
+            crystal(mut g, p, e.seed, size * (1.0 - ease_in((k - 0.6) / 0.4)), false)
+        },
+        .Burst(r, n) => burst(mut g, p, e.seed, k, r, n),
+        .Slash(len, a, thick, purple) => slash(mut g, p, k, len, a, thick, purple),
+        .Donut(r, vx, vy) => donut(mut g, p, e, k, r, vx, vy),
+        .Glint(r) => {
+            g.rotate(sin(t * 3.0) * 0.2)
+            sparkle(mut g, p, r * std.f32.pow(sin(k * PI), 0.6), false)
+        },
+        .Wobble(dir, r) => {
+            if k < 0.909 {
+                let a = if dir > 0.0 { 0.0f32 } else { PI }
+                g.begin_path()
+                for d in [0.0f32, 7.0] {
+                    let rr = r + d + ease_out(k) * 8.0
+                    g.move_to(-dir * r + cos(a - 0.45) * rr, sin(a - 0.45) * rr)
+                    g.arc(-dir * r, 0.0, rr, a - 0.45, a + 0.45, false)
+                }
+                stroke(mut g, p.line, 2.2 * (1.0 - k))
+            }
+        },
+        .Ring => {
+            let sc = 0.3 + ease_out(k)
+            let lw = 3.0 * (1.0 - k)
+            g.begin_path()
+            g.ellipse(0.0, 0.0, 22.0 * sc, 5.0 * sc, 0.0, 0.0, TAU, false)
+            stroke(mut g, p.line, lw + 2.4)
+            if lw > 0.3 { stroke(mut g, p.fill, lw) }
+        },
+        .Letter(word, size, rot, s, original) => {
+            let width = s.x * (1.0 - ease_in((k - 0.86) / 0.14)) * size
+            draw_word(mut g, mut baked, word, original, t, width, rot)
+        },
+    }
+    g.restore()
+}

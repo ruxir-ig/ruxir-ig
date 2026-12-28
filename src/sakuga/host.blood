@@ -1,0 +1,190 @@
+namespace sakuga
+
+priv fn measure(mut cmds: web.Cmds<LabMsg>) {
+    cmds.measure(12, ".lab")
+    for i in 0u32..12 { cmds.measure(i, "#sk-$i") }
+    measure_tabs(mut cmds)
+    cmds.measure(31, ".sk-toast")
+}
+
+pub fn lab_init(mut s: LabState, mut cmds: web.Cmds<LabMsg>) {
+    cmds.set_doc_attr("data-theme", "dark")
+    cmds.set_doc_attr("data-sakuga-theme", "ink")
+    cmds.match_media(1, "(prefers-reduced-motion: reduce)")
+    cmds.measure(34, ".gecko-probe")
+    cmds.subscribe(1, "visibility")
+    cmds.subscribe(2, "scroll")
+    cmds.subscribe(3, "resize")
+    cmds.observe_resize(1, ".lab")
+    cmds.fonts_ready(1)
+    measure(mut cmds)
+    s.frame_pending = true
+    cmds.raf(1)
+}
+
+priv fn measured(mut s: LabState, id: u32, r: web.Rect, mut cmds: web.Cmds<LabMsg>) {
+    if id == 12 {
+        s.height = r.height.to_f32()
+        s.offset = -r.top.to_f32()
+        return
+    }
+    let c = Rect {
+        x: (r.left + r.width * 0.5).to_f32(), y: (r.top + r.height * 0.5).to_f32() + s.offset,
+        w: r.width.to_f32(), h: r.height.to_f32(),
+    }
+    if id < 12 { s.rects[id.to_u64()] = c }
+    else if id >= 20 && id < 23 {
+        s.tab_rects[id.to_u64() - 20] = c
+        if id == 22 {
+            let tab = s.tab_rects[s.tabs.selected]
+            let first = s.tab_rects[0]
+            let x = std.f32.round(tab.x - tab.w * 0.5 - first.x + first.w * 0.5)
+            let w = std.f32.round(tab.w)
+            s.tabs.x.to = x
+            s.tabs.width.to = w
+            if !s.tabs.pending {
+                s.tabs.x.x = x
+                s.tabs.width.x = w
+                cmds.set_style_sel(".ind", "transform", "translateX(${x}px)")
+                cmds.set_style_sel(".ind", "width", "${w}px")
+            }
+        }
+    } else if id == 31 { s.toast_box = c }
+    else if id == 32 { typing(mut s.fx, s.rects[INPUT], c.w) }
+    else if id == 33 {
+        c.y += s.scroll.y - s.offset
+        if s.hint { tip_effect(mut s.fx, c, s.rects[HELP]) }
+    } else if id == 34 { s.scroll.gecko = c.w > 0.0 }
+}
+
+priv fn scrolling(mut scroll: Scroll, mut cmds: web.Cmds<LabMsg>) {
+    if scroll.idle <= 0.0 { cmds.set_doc_attr("data-scrolling", "") }
+    scroll.idle = 0.12
+}
+
+priv fn wheel_frame(mut scroll: Scroll, frame: web.FrameEvent, dt: f32, mut cmds: web.Cmds<LabMsg>) -> f32 {
+    let actual = frame.scroll_y.to_f32()
+    if scroll.active && abs(actual - scroll.y) > 1.5 { scroll.active = false }
+    if !scroll.active { scroll.y = actual }
+    if scroll.idle > 0.0 {
+        scroll.idle -= dt
+        if scroll.idle <= 0.0 { cmds.remove_doc_attr("data-scrolling") }
+    }
+    if !scroll.active { return actual }
+    let lerp = if scroll.gecko { 0.16f32 } else { 0.12f32 }
+    let delta = (scroll.target - scroll.y) * (1.0 - std.f32.exp(-60.0 * lerp * frame.dt_ms.to_f32() / 1000.0))
+    scroll.y += delta
+    if abs(scroll.target - scroll.y) < 0.5 {
+        scroll.y = scroll.target
+        scroll.active = false
+    }
+    if abs(delta) > 0.08 { scrolling(mut scroll, mut cmds) }
+    let y = std.f32.round(scroll.y)
+    cmds.scroll_to_y(y.to_i32())
+    y
+}
+
+priv fn draw_layers(mut s: LabState, frame: web.FrameEvent, scroll: f32, bar: Rect, visible: bool,
+                    dt: f32, mut cmds: web.Cmds<LabMsg>) {
+    let dpr = min(2.5, frame.dpr.to_f32())
+    let p = palette(s.fx.original)
+    let layers = [Layer.Front, .Button, .Stars, .Bar]
+    for i in 0u64..4 {
+        let layer = layers[i]
+        let active = layer == .Front && visible && !s.fx.calm
+        for e in s.fx.live {
+            if e.layer == layer && e.t >= 0.0 { active = true; break }
+        }
+        if !active && !s.fx.dirty[i] { continue }
+        s.fx.dirty[i] = active
+        let g = web.Canvas2d.new()
+        let id = match layer { .Button => PRIMARY, .Stars => RATING, .Bar => PROGRESS, .Front => 0u64 }
+        let selector = if i == 0 { ".sakuga-fx" } else { "#sk-$id .back" }
+        let c = s.rects[id]
+        let w = if i == 0 { frame.vw.to_f32() } else { c.w + 320.0 }
+        let h = if i == 0 { frame.vh.to_f32() } else { c.h + 320.0 }
+        g.size(w, h, dpr)
+        g.clear_rect(0.0, 0.0, w, h)
+        if active {
+            g.line_join(1)
+            g.line_cap(1)
+            if i == 0 {
+                g.translate(0.0, -scroll)
+                if visible && !s.fx.calm { paint_progress(mut g, p, mut s.progress, bar, s.time, dt) }
+            } else { g.translate(w * 0.5 - c.x, h * 0.5 - c.y) }
+            for e in s.fx.live {
+                if e.layer == layer && e.t >= 0.0 { paint_effect(mut g, p, e, mut s.fx.baked) }
+            }
+        }
+        cmds.canvas2d_owned(selector, g.to_vec())
+    }
+}
+
+priv fn frame_tick(mut s: LabState, frame: web.FrameEvent, mut cmds: web.Cmds<LabMsg>) -> bool {
+    let dt = min(0.034, max(0.0, frame.dt_ms.to_f32() / 1000.0))
+    s.time += dt
+    s.viewport = frame.vh.to_f32()
+    s.scroll.limit = max(0.0, s.height - s.viewport)
+    let scroll = wheel_frame(mut s.scroll, frame, dt, mut cmds)
+    s.fx.seed = s.fx.seed ^ (frame.now_ms * 1000.0).to_u32()
+    if s.progress.seed == 0 { s.progress.seed = advance(mut s.fx.seed) }
+    let dirty = confirm_frame(mut s, dt, mut cmds)
+    for id in [PRIMARY, SECONDARY, SAVE, HELP] { squash_frame(mut s.buttons[id], id, dt, mut cmds) }
+    if choices_frame(mut s, dt, mut cmds) { dirty = true }
+    slider_frame(mut s.slider, s.rects[SLIDER], mut s.fx, s.time, dt, mut cmds)
+    if toast_frame(mut s.toast, mut s.fx, s.toast_box, s.time, dt, mut cmds) { dirty = true }
+    let box = s.rects[PROGRESS]
+    let top = box.y - box.h * 0.5
+    let visible = top + box.h > scroll - 80.0 && top < scroll + s.viewport + 80.0
+    let bar = Rect { x: box.x, y: top + 89.0, w: box.w, h: 38.0 }
+    if progress_frame(mut s.progress, mut s.fx, bar, visible, s.time, dt, mut cmds) {
+        if s.progress.done > 0.0 { s.said[PROGRESS] = "sakuga:done — load complete" }
+        dirty = true
+    }
+    age(mut s.fx, dt)
+    draw_layers(mut s, frame, scroll, bar, visible, dt, mut cmds)
+    dirty
+}
+
+pub fn lab_notify(mut s: LabState, ev: web.HostEvent, mut cmds: web.Cmds<LabMsg>) -> bool {
+    match ev {
+        .Frame(_, frame) => {
+            s.frame_pending = !s.hidden
+            if s.hidden { return false }
+            cmds.raf(1)
+            return frame_tick(mut s, frame, mut cmds)
+        },
+        .Timeout(1) => confirmed(mut s),
+        .Media(_, calm) => {
+            s.fx.calm = calm
+            if calm {
+                s.fx.live.clear()
+                s.scroll.active = false
+                cmds.remove_doc_attr("class")
+                cmds.remove_doc_attr("data-scrolling")
+            } else { cmds.set_doc_attr("class", "lenis lenis-smooth") }
+        },
+        .WindowScroll(scroll) => {
+            if !s.scroll.active {
+                if !s.fx.calm && abs(scroll.top.to_f32() - s.scroll.y) > 0.08 { scrolling(mut s.scroll, mut cmds) }
+                s.scroll.y = scroll.top.to_f32()
+            }
+        },
+        .Visibility(visible) => {
+            // A suspended browser may still have a frame queued when it resumes.
+            if visible && !s.frame_pending {
+                s.frame_pending = true
+                cmds.raf(1)
+            }
+            if !s.fx.calm {
+                cmds.set_doc_attr("class", if visible { "lenis lenis-smooth" } else { "lenis lenis-stopped" })
+            }
+            s.hidden = !visible
+            if !visible { s.scroll.active = false }
+        },
+        .WindowResize(_) | .FontsReady(_) | .Resize(_, _) => measure(mut cmds),
+        .Measure(id, r) => measured(mut s, id, r, mut cmds),
+        _ => (),
+    }
+    false
+}

@@ -91,7 +91,7 @@ priv struct Scroll {
 }
 
 pub struct LabState {
-    /// The slider is disabled until the page can follow it.
+    /// The slider and the text field are disabled until the page can follow them.
     ready: bool = false
     fx: Fx = Fx {}
     time: f32 = 0.0
@@ -160,7 +160,6 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
             s.buttons[i].press.to = 1.0
             if i == HELP && (ev.kind == web.EVENT_POINTER_LEAVE || ev.kind == web.EVENT_BLUR) {
                 hint(mut s, false)
-                if ev.kind == web.EVENT_POINTER_LEAVE { s.said[HELP] = "" }
                 return true
             }
             return false
@@ -203,8 +202,8 @@ pub fn lab_on(mut s: LabState, move msg: LabMsg, ev: web.Event, mut cmds: web.Cm
         .Dismiss => dismiss(mut s.toast, mut s.fx, s.toast_box),
         .Hint => hint(mut s, true),
         .HintKey => {
-            if web.KeyEvent.parse(ev.value).key == "Escape" { hint(mut s, false) }
-            return false
+            if web.KeyEvent.parse(ev.value).key != "Escape" { return false }
+            hint(mut s, false)
         },
     }
     true

@@ -165,7 +165,7 @@ priv fn hint(mut s: LabState, on: bool) {
         s.buttons[HELP].press.v += 2.0
         s.hint_delay = 0.12
         s.said[HELP] = "hint opened"
-    }
+    } else { s.said[HELP] = "" }
 }
 
 priv fn tip_effect(mut f: Fx, c: Rect, q: Rect) {

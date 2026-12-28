@@ -204,6 +204,7 @@ priv fn field_view(mut v: web.View<LabMsg>, s: LabState) {
         v.attr("placeholder", "Type something")
         v.aria_label("Text")
         v.attr("autocomplete", "off")
+        v.disabled(!s.ready)
         v.on_focus(.Focus)
         v.on_input(.Change(INPUT))
     }

@@ -1,0 +1,173 @@
+namespace sakuga
+
+priv fn press(mut s: LabState, id: u64) {
+    s.buttons[id].moving = true
+    s.buttons[id].press.to = if id == PRIMARY { 0.5 } else if id == HELP { 0.78 } else { 0.72 }
+    if id != PRIMARY { return }
+    let c = s.rects[id]
+    ticks(mut s.fx, c.x, c.y - c.h * 0.5 - 6.0, dir: -PI * 0.5, len: 14.0, fan: 0.5)
+    for d in [-1.0f32, 1.0] {
+        emit(mut s.fx, c.x + d * (c.w * 0.5 + 6.0), c.y, 0.3, 0.0, .Front, .Wobble(d, 10.0))
+    }
+    lines(mut s.fx, c.x, c.y + c.h * 0.5 + 10.0, n: 3, dir: 0.0, len: 16.0, spread: 0.1, life: 0.25)
+}
+
+priv fn impact(mut s: LabState) {
+    let c = s.rects[PRIMARY]
+    c.w *= 1.0 + (1.0 - s.buttons[PRIMARY].press.x) * 0.24
+    s.origin = c
+    s.impact = 0.0
+    s.ok.x = 0.0
+    s.ok.to = 0.0
+    s.buttons[PRIMARY].moving = true
+    s.buttons[PRIMARY].press.x = min(s.buttons[PRIMARY].press.x, 0.6)
+    s.buttons[PRIMARY].pop.x = 1.24
+    s.buttons[PRIMARY].tilt.x = -5.0
+    emit(mut s.fx, c.x, c.y, 0.48, 0.0, .Button, .Burst(98.0, 17))
+    shards(mut s.fx, c.x, c.y, n: 11, speed: 260.0, size: 9.0, life: 0.95, arc: 6.28, grav: 300.0)
+    for pair in [(-1.0f32, -0.5f32), (1.0, -1.0), (-1.0, 0.9), (1.0, 1.0)] {
+        let size = rnd(mut s.fx.seed, 12.0, 16.0)
+        let life = rnd(mut s.fx.seed, 0.75, 1.05)
+        puff(mut s.fx, c.x + pair.0 * (c.w * 0.5 + 6.0), c.y + pair.1 * 26.0,
+             size: size, life: life, vx: pair.0 * 46.0, vy: pair.1 * 30.0 - 6.0)
+    }
+    sfx(mut s.fx, .Don, c.x + 10.0, c.y - 84.0, 176.0, -0.12, 1.05)
+    ticks(mut s.fx, c.x - 96.0, c.y - 70.0, dir: -2.4, n: 2, len: 22.0, life: 0.45)
+    ticks(mut s.fx, c.x + 110.0, c.y - 60.0, dir: -0.7, n: 2, len: 22.0, life: 0.45)
+    s.said[PRIMARY] = "impact frame landed"
+}
+
+priv fn rebound(mut f: Fx, c: Rect) {
+    for d in [-1.0f32, 1.0] {
+        emit(mut f, c.x + d * (c.w * 0.5 + 8.0), c.y, 0.45, 0.0, .Front, .Wobble(d, 16.0))
+        shards(mut f, c.x + d * 32.0 + 2.0, c.y + 30.0, n: 2, speed: 20.0, size: 6.0, dir: PI * 0.5, arc: 1.0, grav: 380.0)
+    }
+    emit(mut f, c.x + 6.0, c.y - 44.0, 1.25, 0.0, .Front, .Donut(30.0, 22.0, -52.0))
+    emit(mut f, c.x + 54.0, c.y - 50.0, 1.1, 0.09, .Front, .Donut(18.0, 34.0, -40.0))
+    emit(mut f, c.x + 86.0, c.y - 46.0, 0.95, 0.17, .Front, .Donut(10.0, 40.0, -30.0))
+}
+
+priv fn confirm_frame(mut s: LabState, dt: f32, mut cmds: web.Cmds<LabMsg>) -> bool {
+    let prev = s.impact
+    if prev >= 4.5 { return false }
+    s.impact += dt
+    if prev < 0.2 && s.impact >= 0.2 {
+        s.buttons[PRIMARY].press.x = 1.22
+        rebound(mut s.fx, s.origin)
+    }
+    if prev < 0.76 && s.impact >= 0.76 {
+        s.ok.to = 1.0
+        let c = s.rects[PRIMARY]
+        let x = c.x + c.w * 0.5
+        let y = c.y - c.h * 0.5
+        emit(mut s.fx, x - 16.0, y + 2.0, 1.0, 0.0, .Front, .Glint(15.0))
+        ticks(mut s.fx, x - 2.0, y - 12.0, dir: -0.8, n: 2, r: 6.0, len: 12.0)
+    }
+    if s.impact >= 2.56 { s.ok.to = 0.0 }
+    let ok = max(0.0, step(mut s.ok, dt))
+    cmds.set_style_sel("#sk-0 .btn", "--ok", "$ok")
+    prev < 0.19 && s.impact >= 0.19
+}
+
+priv fn squash_frame(mut b: Squash, id: u64, dt: f32, mut cmds: web.Cmds<LabMsg>) {
+    if !b.moving { return }
+    let y = step(mut b.press, dt)
+    let p = step(mut b.pop, dt)
+    let r = step(mut b.tilt, dt)
+    let wide = if id == PRIMARY { 0.24f32 } else { 0.3f32 }
+    let still = abs(y - 1.0) < 0.001 && abs(b.press.v) < 0.01 && abs(p - 1.0) < 0.001 && abs(r) < 0.02
+    b.moving = !still || b.press.to != 1.0
+    let tr = if still { "" } else { "rotate(${r}deg) scale(${(1.0 + (1.0 - y) * wide) * p}, ${y * p})" }
+    cmds.set_style_sel("#sk-$id button", "transform", tr)
+}
+
+priv fn secondary(mut s: LabState, id: u64, mut cmds: web.Cmds<LabMsg>) {
+    let c = s.rects[id]
+    s.buttons[id].moving = true
+    s.buttons[id].press.x = min(0.8, s.buttons[id].press.x)
+    s.buttons[id].press.v += 4.0
+    ticks(mut s.fx, c.x + c.w * 0.5 - 8.0, c.y - c.h * 0.5 - 4.0, dir: -1.05, r: 5.0, len: 17.0, fan: 0.36, life: 0.5)
+    if id == SECONDARY { s.said[id] = "clicked"; return }
+    s.said[id] = "toast shown"
+    s.toast = Toast { phase: 1 }
+    s.toast.slide.to = 0.0
+    if s.fx.calm { s.toast.slide.x = 0.0 } else { s.toast.slide.v = 1000.0 }
+    cmds.set_style_sel(".toast", "transform", "translateX(${s.toast.slide.x}px)")
+}
+
+priv fn dismiss(mut toast: Toast, mut f: Fx, c: Rect) {
+    if toast.phase == 0 || toast.phase == 3 { return }
+    toast.phase = 3
+    toast.scale.to = 0.0
+    toast.scale.k = 500.0
+    puff(mut f, c.x + toast.slide.x, c.y, size: 9.0, n: 4, life: 0.5)
+}
+
+priv fn toast_landing(mut f: Fx, c: Rect) {
+    let l = c.x - c.w * 0.5
+    let r = c.x + c.w * 0.5
+    lines(mut f, l - 4.0, c.y, n: 9, len: 70.0, spread: 18.0, life: 0.4)
+    for u in [-0.5f32, -0.36, -0.2] {
+        let size = rnd(mut f.seed, 8.0, 12.0)
+        let vx = -rnd(mut f.seed, 10.0, 30.0)
+        let life = rnd(mut f.seed, 0.7, 1.0)
+        puff(mut f, c.x + c.w * u, c.y + c.h * 0.5 + 4.0, size: size, n: 4, vx: vx, vy: -8.0, life: life)
+    }
+    puff(mut f, r + 8.0, c.y + 10.0, size: 7.0, n: 3, vx: 20.0, life: 0.6)
+    shards(mut f, l, c.y + 12.0, n: 4, size: 4.0, dir: PI + 0.5, arc: 1.6)
+    ticks(mut f, c.x + 30.0, c.y + c.h * 0.5 + 12.0, dir: 0.5, n: 2, len: 16.0)
+    sfx(mut f, .Zuza, c.x - 34.0, c.y - 58.0, 124.0, -0.1, 0.95)
+    emit(mut f, r + 6.0, c.y, 0.45, 0.0, .Front, .Wobble(1.0, 16.0))
+}
+
+priv fn toast_frame(mut toast: Toast, mut f: Fx, base: Rect, now: f32, dt: f32, mut cmds: web.Cmds<LabMsg>) -> bool {
+    if toast.phase == 0 { return false }
+    let x = step(mut toast.slide, dt)
+    let sc = step(mut toast.scale, dt)
+    let st = 1.0 + min(1.5, abs(toast.slide.v) * 0.0017)
+    let sy = sc / std.f32.sqrt(st)
+    cmds.set_style_sel(".toast", "transform", "translateX(${x}px) scale(${st * sc}, $sy)")
+    if toast.phase == 1 {
+        let c = Rect { x: base.x + x, y: base.y, w: base.w * st * sc, h: base.h * sy }
+        if rnd(mut f.seed, 0.0, 1.0) < 0.8 {
+            let y = c.y + rnd(mut f.seed, -14.0, 14.0)
+            lines(mut f, c.x - c.w * 0.5 - 6.0, y, n: 1, len: 80.0, spread: 2.0, life: 0.22)
+        }
+        if x > -10.0 {
+            toast.phase = 2
+            toast.landed = now
+            toast_landing(mut f, c)
+        }
+    } else if toast.phase == 2 && now - toast.landed > 2.6 {
+        dismiss(mut toast, mut f, base)
+    } else if toast.phase == 3 && (sc < 0.03 || f.calm) {
+        toast.phase = 0
+        cmds.set_style_sel(".toast", "transform", "")
+        return true
+    }
+    false
+}
+
+priv fn hint(mut s: LabState, on: bool) {
+    if on == s.hint { return }
+    s.hint = on
+    s.tip.to = if on { 1.0 } else { 0.0 }
+    s.tip.d = if on { 15.0 } else { 34.0 }
+    if on {
+        s.buttons[HELP].moving = true
+        s.buttons[HELP].press.v += 2.0
+        s.hint_delay = 0.12
+        s.said[HELP] = "hint opened"
+    }
+}
+
+priv fn tip_effect(mut f: Fx, c: Rect, q: Rect) {
+    let l = c.x - c.w * 0.5
+    let r = c.x + c.w * 0.5
+    puff(mut f, l - 8.0, c.y - 12.0, size: 8.0, n: 4, vx: -14.0, vy: -10.0)
+    puff(mut f, r + 10.0, c.y + 12.0, size: 8.0, n: 4, vx: 14.0, vy: -6.0)
+    puff(mut f, l - 4.0, c.y + 22.0, size: 5.0, n: 3, vx: -10.0, life: 0.6)
+    ticks(mut f, r - 2.0, c.y - c.h * 0.5 - 6.0, dir: -1.0, r: 5.0, len: 16.0, fan: 0.36, life: 0.5)
+    emit(mut f, q.x, q.y - q.h * 0.5 - 3.0, 0.5, 0.0, .Front, .Ring)
+    sfx(mut f, .Kachi, c.x + 6.0, c.y - 46.0, 96.0, -0.08, 0.8)
+}

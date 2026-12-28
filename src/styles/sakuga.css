@@ -110,7 +110,6 @@ button {
 
 }
 
-:root) defaults have zero specificity, so these overrides win. */
 
 :root[data-sakuga-theme='original'] {
   --sk-card: #fff;
@@ -324,4 +323,15 @@ button {
   .sakuga-head {
     align-items: flex-start;
   }
+}
+
+/* Use the same feature test as the original wheel handler. */
+.gecko-probe {
+  position: absolute;
+  width: 0;
+  visibility: hidden;
+}
+
+@supports (-moz-appearance: none) {
+  .gecko-probe { width: 1px; }
 }

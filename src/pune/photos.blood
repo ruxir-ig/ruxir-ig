@@ -1,0 +1,137 @@
+/// Photos on the About page: paper prints beside the hackathons, and the travel photos on the table.
+namespace pune
+
+/// Position and width in percent of the table's width.
+@derive(Copy)
+pub struct Place {
+    pub x: f64
+    pub y: f64
+    pub w: f64
+}
+
+/// `<name>.webp` is the full size and `<name>-560.webp` a copy 560 pixels wide.
+pub struct Print {
+    pub name: str
+    pub caption: str
+    pub alt: str
+    pub width: u32
+    pub height: u32
+    /// Degrees.
+    pub tilt: f64
+}
+
+pub struct Photo {
+    pub print: Print
+    pub wide: Place
+    pub narrow: Place
+}
+
+pub const CERTIFICATE: Print = Print {
+    name: "imace-certificate", caption: "Had fun with the team",
+    alt: "Certificate of Appreciation presented to Ruchir Kalokhe as a Management Team Member for IMACE 2026, from GDGC PES’s Modern College of Engineering",
+    width: 1400, height: 990, tilt: 3.0,
+}
+pub const STATION: Print = Print {
+    name: "odoo-station", caption: "Gandhinagar bound",
+    alt: "Three teammates with backpacks walking along a railway platform at night",
+    width: 796, height: 1061, tilt: -5.0,
+}
+pub const TEAM: Print = Print {
+    name: "odoo-team", caption: "Getting ready for an all-nighter",
+    alt: "Four teammates in a mirror selfie at the hackathon",
+    width: 1050, height: 1400, tilt: 4.0,
+}
+
+/// Later photos sit on top.
+pub const PHOTOS: [Photo; 10] = [
+    Photo {
+        print: Print {
+            name: "hawa-mahal", caption: "Looking up at Hawa Mahal, Jaipur",
+            alt: "Looking up at the pink sandstone windows of Hawa Mahal against a blue sky",
+            width: 796, height: 1061, tilt: -5.0,
+        },
+        wide: Place { x: 0.0, y: 0.0, w: 21.0 },
+        narrow: Place { x: 53.0, y: 5.0, w: 46.0 },
+    },
+    Photo {
+        print: Print {
+            name: "rajasthan-sunrise", caption: "First light in Rajasthan",
+            alt: "The sun rising behind a carved stone pavilion and a line of trees",
+            width: 796, height: 1061, tilt: 4.0,
+        },
+        wide: Place { x: 77.5, y: 0.0, w: 21.0 },
+        narrow: Place { x: 0.0, y: 103.0, w: 46.0 },
+    },
+    Photo {
+        print: Print {
+            name: "lake", caption: "One long cloud near Pune",
+            alt: "A long thin cloud over a lake and dark hills at dusk",
+            width: 1400, height: 1050, tilt: 2.0,
+        },
+        wide: Place { x: 19.5, y: 0.0, w: 31.0 },
+        narrow: Place { x: 0.0, y: 0.0, w: 59.0 },
+    },
+    Photo {
+        print: Print {
+            name: "sinhagad-road", caption: "Fog on the way to Sinhagad",
+            alt: "A motorcycle mirror in front of a foggy green valley",
+            width: 796, height: 1061, tilt: 3.0,
+        },
+        wide: Place { x: 1.5, y: 36.0, w: 20.0 },
+        narrow: Place { x: 53.0, y: 184.0, w: 46.0 },
+    },
+    Photo {
+        print: Print {
+            name: "marble", caption: "Rajasthan’s “snow” is marble",
+            alt: "White mounds of marble waste around a green pool under a clear sky",
+            width: 1400, height: 1050, tilt: 5.0,
+        },
+        wide: Place { x: 72.5, y: 36.0, w: 27.0 },
+        narrow: Place { x: 42.0, y: 133.0, w: 57.0 },
+    },
+    Photo {
+        print: Print {
+            name: "rafting", caption: "Into the rapids, Kali River",
+            alt: "Six people in blue helmets paddling a red raft toward white water",
+            width: 1400, height: 788, tilt: -3.0,
+        },
+        wide: Place { x: 48.0, y: 3.0, w: 31.0 },
+        narrow: Place { x: 0.0, y: 52.0, w: 60.0 },
+    },
+    Photo {
+        print: Print {
+            name: "terrace", caption: "Evening from my terrace in Pune",
+            alt: "Evening clouds over Pune with a palm tree on the right",
+            width: 1400, height: 1050, tilt: -2.0,
+        },
+        wide: Place { x: 47.0, y: 50.5, w: 27.0 },
+        narrow: Place { x: 42.0, y: 263.0, w: 57.0 },
+    },
+    Photo {
+        print: Print {
+            name: "kerala", caption: "Heavy skies over Kerala’s backwaters",
+            alt: "Houseboats and palm trees under heavy gray clouds",
+            width: 1189, height: 892, tilt: 2.0,
+        },
+        wide: Place { x: 20.5, y: 48.0, w: 28.0 },
+        narrow: Place { x: 0.0, y: 233.0, w: 56.0 },
+    },
+    Photo {
+        print: Print {
+            name: "sinhagad-friends", caption: "Following friends into the fog, Sinhagad",
+            alt: "Three friends walking away along a path into thick fog at Sinhagad Fort",
+            width: 1400, height: 647, tilt: -4.0,
+        },
+        wide: Place { x: 17.0, y: 31.0, w: 31.0 },
+        narrow: Place { x: 37.0, y: 94.0, w: 62.0 },
+    },
+    Photo {
+        print: Print {
+            name: "biplane", caption: "A biplane inside a fort, Bikaner",
+            alt: "A biplane with a wooden propeller in a pillared hall",
+            width: 1400, height: 1050, tilt: 1.0,
+        },
+        wide: Place { x: 47.5, y: 26.5, w: 27.5 },
+        narrow: Place { x: 0.0, y: 181.0, w: 56.0 },
+    },
+]

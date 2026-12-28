@@ -1,0 +1,25 @@
+namespace typst_md
+
+test "default path and explicit output, in either option order" {
+    let .Run(a) = parse(["docs/file.en.typ"]) else { assert false; return }
+    assert a.output == "docs/file.en.md"
+    assert !a.watch
+    let .Run(b) = parse(["--watch", "-o", "new.md", "f"]) else { assert false; return }
+    assert b.watch && b.input == "f" && b.output == "new.md"
+    let .Run(c) = parse(["f", "--output=out", "-w"]) else { assert false; return }
+    assert c.watch && c.output == "out"
+    let .Run(d) = parse(["--", "-file"]) else { assert false; return }
+    assert d.output == "-file.md"
+}
+
+test "usage errors and help" {
+    assert parse([]) is .Error(_)
+    assert parse(["--help"]) is .Help
+    assert parse(["f", "g"]) is .Error(_)
+    assert parse(["f", "--output"]) is .Error(_)
+    assert parse(["--bad", "f"]) is .Error(_)
+}
+
+test "a heading with no closing bracket can be skipped" {
+    assert section("project-heading(a)[open") == ""
+}

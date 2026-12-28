@@ -9,5 +9,6 @@ Workspace {
         "src/sakuga_wasm",
         "src/builder",
         "src/resume",
+        "src/typst_md",
     ]
 }

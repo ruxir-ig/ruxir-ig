@@ -1,0 +1,6 @@
+Package {
+    name: "typst_md"
+    src: "."
+    entry: "typst_md.main"
+    caps: [.Fs, .Stdio, .Env, .Process, .Clock]
+}

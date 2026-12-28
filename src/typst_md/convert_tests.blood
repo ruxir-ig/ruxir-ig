@@ -1,0 +1,73 @@
+namespace typst_md
+
+test "current résumé uses a different template" {
+    let input = r##"#let email = sys.inputs.at("email", default: "")
+#section("Projects")[hello]"##
+    assert convert(input) == "# Resume\n"
+}
+
+test "last string wins and contact order is stable" {
+    let input = r##"#let name = "old"
+#let personal-site = "example.org"
+#let github = "git"
+#let linkedin="li"
+#let phone= "42"
+#let email = "e"
+#let name
+= "Éva"
+#let name=call(1)"##
+    assert convert(input) == "# Éva\n\ne | 42 | [GitHub](https://github.com/git) | [LinkedIn](https://linkedin.com/in/li) | [example.org](https://example.org)\n\n---\n"
+}
+
+test "empty contact still emits a rule" {
+    let input = r##"#let email="""##
+    assert convert(input) == "# Resume\n\n\n\n---\n"
+}
+
+test "generic paragraph and list preserve spacing" {
+    let input = r##"#custom-title("One")[  - #hello   *yes* **no** [a[b]]  datetime(123)  ]
+#custom-title("Two")[ # text   http:#a https:#b #hide datetime() *bold* #]"##
+    assert convert(input) == "# Resume\n\n## One\n\n- hello **yes** **no** [a[b]] \n\n\n## Two\n\n# text http:#a https:#b hide datetime() **bold** \n\n"
+}
+
+test "education headings allow nested expressions and quoted commas" {
+    let input = r##"#custom-title("School")[#education-heading("School (A, B)", "Pune", "MS", when(1, f(2, 3)),)[ - *won* [honors] ]
+education-heading("S", "P", "B", "N")[] education-heading("bad", 2, "")[]]"##
+    assert convert(input) == "# Resume\n\n## School\n\n### School (A, B)\n**MS** - when(1, f(2, 3))  \n*Pune*\n\n- **won** [honors]\n\n### S\n**B** - N  \n*P*\n\n\n"
+}
+
+test "projects skip empty arguments and missing bodies" {
+    let input = r##"#custom-title("Projects")[project-heading()[] project-heading("")[] project-heading("A \"Q\", (ok)")    [#test [nested]] project-heading(B)[] project-heading(bad)     [skip] project-heading(no)]"##
+    assert convert(input) == "# Resume\n\n## Projects\n\n### A \\\"Q\\\", (ok)\ntest [nested]\n\n### B\n\n\n"
+}
+
+test "work takes precedence over experience" {
+    let input = r##"#custom-title("Work")[experience-heading("no",1,2)[none] work-heading(a,,c)[text] work-heading(d,e,f)[] work-heading(x,y)[]]"##
+    assert convert(input) == "# Resume\n\n## Work\n\n### a\n**** | *c*\n\ntext\n\n### d\n**e** | *f*\n\n\n"
+}
+
+test "experience alias and empty details" {
+    let input = r##"#custom-title("Roles")[experience-heading("Dev", "Place", "Now")[] experience-heading(1,2,3)[*detail*]]"##
+    assert convert(input) == "# Resume\n\n## Roles\n\n### Dev\n**Place** | *Now*\n\n### 1\n**2** | *3*\n\n**detail**\n\n\n"
+}
+
+test "unclosed and empty titles are ignored" {
+    let input = r##"#custom-title("")[skip] #custom-title("open")[never #custom-title("fine")[ok]"##
+    assert convert(input) == "# Resume\n\n## fine\n\nok\n\n"
+}
+
+test "unclosed calls recover at next heading" {
+    let input = r##"#custom-title("P")[project-heading( project-heading("OK")[works]]"##
+    assert convert(input) == "# Resume\n\n## P\n\n### OK\nworks\n\n\n"
+}
+
+test "nested sections are each emitted" {
+    let input = r##"#custom-title("A")[#custom-title("B")[one]]"##
+    assert convert(input) == "# Resume\n\n## A\n\ncustom-title(\"B\")[one]\n\n\n## B\n\none\n\n"
+}
+
+test "bold boundaries and adjacent hash cleanup" {
+    let input = r##"#custom-title("esc")[**a** *b* ##c  #  #x datetime(x)datetime(y) datetime(unclosed]"##
+    assert convert(input) == "# Resume\n\n## esc\n\n**a** **b** c # x datetime(unclosed\n\n"
+}
+

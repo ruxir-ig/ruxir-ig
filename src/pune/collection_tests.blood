@@ -6,7 +6,7 @@ test "collections saved by earlier versions of the site still load" {
     let .Some(c) = Collection.parse(SAVED_JSON) else { assert false; return }
     assert c.ids.len() == 6
     assert c.found == [4u32, 0u32]
-    assert std.json.encode(c) == SAVED_JSON
+    assert c.json() == SAVED_JSON
 }
 
 test "incomplete, repeated and unknown stamps are refused" {
@@ -28,7 +28,7 @@ test "every deal is a valid collection and seeds give different ones" {
     let same = 0u64
     for seed in 0..200u64 {
         let c = Collection.deal(seed)
-        assert Collection.parse(std.json.encode(c)) is .Some(_)
+        assert Collection.parse(c.json()) is .Some(_)
         assert c.found.is_empty()
         if c.ids == first.ids { same += 1 }
     }

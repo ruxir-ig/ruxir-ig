@@ -77,7 +77,7 @@ priv fn DeskState.collect(mut s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
 }
 
 priv fn DeskState.save(s: DeskState, mut cmds: web.Cmds<DeskMsg>) {
-    if s.stamps is .Some(c) { cmds.storage_set(COLLECTION_KEY, std.json.encode(c)) }
+    if s.stamps is .Some(c) { cmds.storage_set(COLLECTION_KEY, c.json()) }
 }
 
 pub fn desk_on(mut s: DeskState, move msg: DeskMsg, ev: web.Event, mut cmds: web.Cmds<DeskMsg>) -> bool {

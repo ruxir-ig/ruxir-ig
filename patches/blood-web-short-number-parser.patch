@@ -1,0 +1,38 @@
+diff --git a/pkg/web/cmd.blood b/pkg/web/cmd.blood
+index fa10e1e..fdd5975 100644
+--- a/pkg/web/cmd.blood
++++ b/pkg/web/cmd.blood
+@@ -294,8 +294,32 @@ pub fn Cmds.observe_viewport<Msg>(mut c: Cmds<Msg>, req_id: u32, size_sel: str,
+ // Payload parsers
+ // ---------------------------------------------------------------------------
+ 
++/// A short parser for the numbers `blood-dom.js` sends. `std.num.parse_f64` is exact to the last bit,
++/// but its tables would add 15 KB of Brotli to every island.
+ priv fn cmd_f64(s: str) -> f64 {
+-    std.num.parse_f64(s) ?? 0.0
++    let b: [u8] = s
++    let i = if b.len() > 0 && b[0] == '-' { 1u64 } else { 0u64 }
++    let digits: f64 = 0.0
++    let power = 0i32
++    let fraction = false
++    while i < b.len() {
++        let c = b[i]
++        if c == '.' {
++            fraction = true
++        } else if c >= '0' && c <= '9' {
++            digits = digits * 10.0 + (c - 48u8).to_f64()
++            if fraction { power -= 1 }
++        } else { break }
++        i += 1
++    }
++    // JavaScript writes very small and very large numbers as `1.5e-7`.
++    if i + 1 < b.len() && b[i] == 'e' {
++        let sign = b[i + 1]
++        let e = cmd_u32(s[i + 2..s.len()]).to_i32()
++        power += if sign == '-' { -e } else { e }
++    }
++    for _ in 0..std.i32.abs(power) { digits = if power < 0 { digits / 10.0 } else { digits * 10.0 } }
++    if b.len() > 0 && b[0] == '-' { -digits } else { digits }
+ }
+ 
+ priv fn cmd_u32(s: str) -> u32 {

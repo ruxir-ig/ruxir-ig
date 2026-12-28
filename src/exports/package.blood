@@ -1,0 +1,8 @@
+/// What the exports of every island have in common.
+Package {
+    name: "exports"
+    src: "."
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+}

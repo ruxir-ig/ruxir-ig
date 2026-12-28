@@ -305,7 +305,7 @@ priv fn Viewer.spot_over(s: Viewer, r: web.Rect) -> str {
     let dx = r.left + r.width / 2.0 - s.stage.x / 2.0
     let dy = r.top + r.height / 2.0 - s.stage.y / 2.0
     let scale = if s.paper.x > 0.0 { r.width / s.paper.x } else { 1.0 }
-    "translate(${dx}px,${dy}px) scale($scale)"
+    "translate(${decimal(dx)}px,${decimal(dy)}px) scale(${decimal(scale)})"
 }
 
 pub fn Viewer.notify<M>(mut s: Viewer, ev: web.HostEvent, mut cmds: web.Cmds<M>) -> bool {
@@ -383,14 +383,14 @@ pub fn Viewer.notify<M>(mut s: Viewer, ev: web.HostEvent, mut cmds: web.Cmds<M>)
 priv fn Pen.clip(p: Pen) -> str {
     let written = p.progress * p.lines
     let line = std.f64.floor(written)
-    let edge = (written - line) * 100.0
-    let top = line * 100.0 / p.lines
-    let bottom = (line + 1.0) * 100.0 / p.lines
+    let edge = decimal((written - line) * 100.0)
+    let top = decimal(line * 100.0 / p.lines)
+    let bottom = decimal((line + 1.0) * 100.0 / p.lines)
     "clip-path:polygon(0 0,100% 0,100% $top%,$edge% $top%,$edge% $bottom%,0 $bottom%)"
 }
 
 priv fn Viewer.style(s: Viewer) -> str {
-    let place = "transform:translate(${s.x}px,${s.y}px) perspective(1100px) rotateX(${s.rx}deg) rotateY(${s.ry}deg) scale(${s.scale})"
+    let place = "transform:translate(${decimal(s.x)}px,${decimal(s.y)}px) perspective(1100px) rotateX(${decimal(s.rx)}deg) rotateY(${decimal(s.ry)}deg) scale(${decimal(s.scale)})"
     if s.spot.is_empty() { place } else { "$place;--spot:${s.spot}" }
 }
 

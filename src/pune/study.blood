@@ -36,13 +36,6 @@ pub fn study_on(mut s: StudyState, move msg: StudyMsg, ev: web.Event, mut cmds: 
     true
 }
 
-pub fn study_notify(mut s: StudyState, ev: web.HostEvent, mut cmds: web.Cmds<StudyMsg>) -> bool {
-    let _ = s
-    let _ = ev
-    let _ = cmds
-    false
-}
-
 pub fn study_draw(s: StudyState, mut v: web.View<StudyMsg>) {
     let boot = Boot.parse(s.boot)
     match boot.page {
@@ -132,7 +125,7 @@ priv fn timeline(s: StudyState, mut v: web.View<StudyMsg>) {
     let laptop = if later { "MacBook Pro" } else { "Dell XPS 13" }
     v.figure { v =>
         v.class(if later { "study-figure hydrous later" } else { "study-figure hydrous" })
-        v.style_attr("--position:${100.0 * day.to_f64() / LAST_DAY.to_f64()}%")
+        v.style_attr("--position:${decimal(100.0 * day.to_f64() / LAST_DAY.to_f64())}%")
         v.div { v =>
             v.class("timeline print")
             v.div { v =>

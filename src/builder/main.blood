@@ -46,32 +46,42 @@ priv fn boot_text(mut site: web_build.Site, page: str, dir: str, files: [str]) -
     text
 }
 
-/// Adds a page of the main site.
-priv fn add_page(mut site: web_build.Site, route: str, title: str, description: str, css: str, view: web.View<web.NoMsg>) {
+/// The island called `name`, from `target/<name>.wasm`.
+priv fn island(mut site: web_build.Site, name: str, state: str) -> web.IslandSpec needs { std.sys.Fs } fails { std.sys.IoError } {
+    let src = site.add_asset("$name.wasm", "target/$name.wasm")?
+    web.IslandSpec { name: name.clone(), src: move src, trigger: .Load, state: state.clone() }
+}
+
+/// Starts downloading an island with the page, instead of after the runtime has loaded.
+priv fn preload(mut h: web.Head, wasm: str) {
+    h.links.push(web.LinkTag { rel: "preload", href: wasm.clone(), as_attr: "fetch", crossorigin: true })
+}
+
+/// Adds a page of the main site. `wasm` is the URL of its island, or empty.
+priv fn add_page(mut site: web_build.Site, route: str, title: str, description: str, css: str, wasm: str, view: web.View<web.NoMsg>) {
     let h = page_head(site, route, title, description, "#eee6d3")
     h.viewport = "width=device-width, initial-scale=1, viewport-fit=cover"
     h.preload_font("/fonts/landing/fraunces/latin.woff2")
     h.stylesheet(css)
+    if !wasm.is_empty() { preload(mut h, wasm) }
     site.add_page(route, web.Document.from_view(move h, view))
 }
 
 priv const DESCRIPTION: str = "Ruchir Kalokhe builds software for machine learning and contributes to open source from Pune, India."
 
 priv fn pune_pages(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let wasm = site.add_asset("pune.wasm", "target/pune.wasm")?
-
     // The homepage and Projects share everything but their cards.
     let css = page_css(mut site, "home", ["home", "postcards", "stamps"])?
     let v = web.View.new<web.NoMsg>()
-    let desk = web.IslandSpec { name: "desk", entry: "desk", src: wasm.clone(), trigger: .Load }
+    let desk = island(mut site, "desk", "")?
     v.island_of<web.NoMsg, pune.DeskState, pune.DeskMsg>(desk, pune.desk_new, pune.desk_draw)
-    add_page(mut site, "/", pune.NAME, DESCRIPTION, css, v)
+    add_page(mut site, "/", pune.NAME, DESCRIPTION, css, desk.src, v)
 
     let css = page_css(mut site, "projects", ["projects", "postcards", "stamps"])?
     let v = web.View.new<web.NoMsg>()
-    let desk = web.IslandSpec { name: "desk", entry: "desk", src: wasm.clone(), trigger: .Load, state: "projects" }
+    let desk = island(mut site, "desk", "projects")?
     v.island_of<web.NoMsg, pune.DeskState, pune.DeskMsg>(desk, pune.desk_new, pune.desk_draw)
-    add_page(mut site, "/projects/", "Projects", DESCRIPTION, css, v)
+    add_page(mut site, "/projects/", "Projects", DESCRIPTION, css, desk.src, v)
 
     let pictures: Vec<str> = []
     for i in 0..pune.PRINT_COUNT {
@@ -84,12 +94,9 @@ priv fn pune_pages(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sy
     let portrait = site.add_asset("ruchir.webp", "src/assets/ruchir.webp")?
     let css = page_css(mut site, "about", ["about", "photos", "social"])?
     let v = web.View.new<web.NoMsg>()
-    let about = web.IslandSpec {
-        name: "about", entry: "about", src: wasm.clone(), trigger: .Load,
-        state: "$photos\nruchir.webp $portrait",
-    }
+    let about = island(mut site, "about", "$photos\nruchir.webp $portrait")?
     v.island_of<web.NoMsg, pune.AboutState, pune.AboutMsg>(about, pune.about_new, pune.about_draw)
-    add_page(mut site, "/about/", "About", DESCRIPTION, css, v)
+    add_page(mut site, "/about/", "About", DESCRIPTION, css, about.src, v)
 
     let css = page_css(mut site, "study", ["study", "figure"])?
     let studies = pune.studies()
@@ -104,24 +111,24 @@ priv fn pune_pages(mut site: web_build.Site) needs { std.sys.Fs } fails { std.sy
             []
         }
         let boot = boot_text(mut site, study.id, "src/assets/terrain", pictures)?
-        let figure = web.IslandSpec { name: "study", entry: "study", src: wasm.clone(), trigger: .Load, state: move boot }
+        let figure = island(mut site, "study", boot)?
         let next = studies[(i + 1) % studies.len()]
-        add_page(mut site, study.path(), study.title, DESCRIPTION, css, pune.study_page(study, next, figure))
+        add_page(mut site, study.path(), study.title, DESCRIPTION, css, figure.src, pune.study_page(study, next, figure))
     }
 
     let css = page_css(mut site, "archive", ["archive"])?
     add_page(
         mut site, "/projects/all/", "All projects",
         "Projects by Ruchir Kalokhe, from machine learning experiments to tools for teams.",
-        css, pune.archive_page(),
+        css, "", pune.archive_page(),
     )
     let css = page_css(mut site, "work", ["work"])?
-    add_page(mut site, "/work/", "Work", DESCRIPTION, css, pune.work_page())
+    add_page(mut site, "/work/", "Work", DESCRIPTION, css, "", pune.work_page())
     let css = page_css(mut site, "blog", ["blog"])?
-    add_page(mut site, "/blog/", "Blog", "Notes from Ruchir Kalokhe.", css, pune.blog_page())
+    add_page(mut site, "/blog/", "Blog", "Notes from Ruchir Kalokhe.", css, "", pune.blog_page())
     let css = page_css(mut site, "post", ["post"])?
     for post in pune.posts() {
-        add_page(mut site, "/blog/${post.slug}/", post.title, post.excerpt, css, pune.post_page(post))
+        add_page(mut site, "/blog/${post.slug}/", post.title, post.excerpt, css, "", pune.post_page(post))
     }
 }
 
@@ -137,16 +144,16 @@ priv fn sakuga_page(mut site: web_build.Site) needs { std.sys.Fs } fails { std.s
         "src/styles/fonts.css", "src/styles/tokens.css", "src/styles/typography.css",
         "src/styles/sakuga.css", "src/styles/sakuga-controls.css",
     ])?
-    let wasm = site.add_asset("sakuga.wasm", "target/sakuga.wasm")?
     let canvas = site.add_asset("blood-canvas2d.js", "$BLOOD_WEB_JS/blood-canvas2d.min.js")?
     let v = web.View.new<web.NoMsg>()
-    let spec = web.IslandSpec { name: "lab", src: wasm, trigger: .Load }
-    v.island_of<web.NoMsg, sakuga.LabState, sakuga.LabMsg>(spec, sakuga.lab_new, sakuga.lab_draw)
+    let lab = island(mut site, "lab", "")?
+    v.island_of<web.NoMsg, sakuga.LabState, sakuga.LabMsg>(lab, sakuga.lab_new, sakuga.lab_draw)
     let h = page_head(site, route, "Motion Lab",
         "Twelve ordinary controls that react like anime. A playground for the Sakuga VFX controls.",
         "#141a28")
     h.preload_font("/fonts/instrument-serif/normal.woff2")
     h.stylesheet(css)
+    preload(mut h, lab.src)
     h.module_script(canvas)
     site.add_page(route, web.Document.from_view(move h, v))
 }

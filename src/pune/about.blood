@@ -171,7 +171,7 @@ priv fn AboutState.spot_over(s: AboutState, i: u32, r: web.Rect) -> str {
     let x = r.left + r.width / 2.0 - to.left - to.width / 2.0
     let y = r.top + r.height / 2.0 - to.top - to.height / 2.0
     let tilt = print_at(i).tilt
-    "translate(${x}px,${y}px) rotate(${tilt}deg) scale(${unrotated_width(r.width, r.height, tilt) / to.width})"
+    "translate(${decimal(x)}px,${decimal(y)}px) rotate(${decimal(tilt)}deg) scale(${decimal(unrotated_width(r.width, r.height, tilt) / to.width)})"
 }
 
 /// Width of a rectangle that fills a `w` by `h` bounding box when rotated by `degrees`.
@@ -326,8 +326,8 @@ pub fn about_notify(mut s: AboutState, ev: web.HostEvent, mut cmds: web.Cmds<Abo
             if r.width == 0.0 { return false }
             let e = s.envelope
             // Centered under the icon, but never past the edge of a small screen.
-            let left = "clamp(.75rem, ${e.left + e.width / 2.0 - r.width / 2.0}px, 100% - ${r.width}px - .75rem)"
-            s.menu_style = "left:$left;top:${e.top + e.height - s.page_top + 6.0}px"
+            let left = "clamp(.75rem, ${decimal(e.left + e.width / 2.0 - r.width / 2.0)}px, 100% - ${decimal(r.width)}px - .75rem)"
+            s.menu_style = "left:$left;top:${decimal(e.top + e.height - s.page_top + 6.0)}px"
         }
         .Timeout(MENU_CLOSE) => {
             s.close_menu()
@@ -667,7 +667,7 @@ priv fn paper_print(s: AboutState, boot: Boot, i: u32, sizes: str, mut v: web.Vi
         v.on_click(.Open(i))
         if i < TABLE_START {
             v.class("photo")
-            v.style_attr("rotate:${p.tilt}deg$hidden")
+            v.style_attr("rotate:${decimal(p.tilt)}deg$hidden")
         } else {
             let held = s.grab is .Some(g) && g.photo == i && g.moving
             v.class(if held { "photo held" } else { "photo" })
@@ -687,10 +687,10 @@ priv fn AboutState.place(s: AboutState, i: u32) -> str {
     let photo = PHOTOS[at]
     let w = photo.wide
     let n = photo.narrow
-    let layout = "--i:$i;--tilt:${photo.print.tilt}deg;--x:${w.x};--y:${w.y};--w:${w.w};--nx:${n.x};--ny:${n.y};--nw:${n.w}"
+    let layout = "--i:$i;--tilt:${decimal(photo.print.tilt)}deg;--x:${decimal(w.x)};--y:${decimal(w.y)};--w:${decimal(w.w)};--nx:${decimal(n.x)};--ny:${decimal(n.y)};--nw:${decimal(n.w)}"
     let m = s.moved[at]
     if m.z == 0 { return layout }
-    "$layout;translate:${m.x}px ${m.y}px;z-index:${m.z}"
+    "$layout;translate:${decimal(m.x)}px ${decimal(m.y)}px;z-index:${m.z}"
 }
 
 priv fn print_picture(p: Print, boot: Boot, sizes: str, lazy: bool, mut v: web.View<AboutMsg>) {
@@ -714,7 +714,7 @@ priv fn table(s: AboutState, boot: Boot, mut v: web.View<AboutMsg>) {
         v.on_focus(.TableFocus)
         for i in 0..PHOTOS.len() {
             let photo = PHOTOS[i]
-            let sizes = "(width < 48rem) ${photo.narrow.w}vw, ${std.f64.round(photo.wide.w * 0.8)}rem"
+            let sizes = "(width < 48rem) ${decimal(photo.narrow.w)}vw, ${decimal(std.f64.round(photo.wide.w * 0.8))}rem"
             paper_print(s, boot, i.to_u32() + TABLE_START, sizes, mut v)
         }
         // Marks how far the table has to scroll into view.
@@ -739,7 +739,7 @@ priv fn photo_viewer(s: AboutState, boot: Boot, mut v: web.View<AboutMsg>) {
             if s.open is .Some(i) {
                 let p = print_at(i)
                 let spot = if s.spot.is_empty() { "" } else { ";--spot:${s.spot}" }
-                v.style_attr("--ratio:${p.width.to_f64() / p.height.to_f64()}$spot")
+                v.style_attr("--ratio:${decimal(p.width.to_f64() / p.height.to_f64())}$spot")
                 print_picture(p, boot, "92vw", false, mut v)
             }
         }

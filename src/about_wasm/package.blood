@@ -1,0 +1,10 @@
+/// WebAssembly entry point for the island on the About page.
+Package {
+    name: "about_wasm"
+    src: "."
+    entry: "about_wasm.root"
+    deps: [Dep { name: "web", caps: [] }, Dep { name: "exports", caps: [] }, Dep { name: "pune", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

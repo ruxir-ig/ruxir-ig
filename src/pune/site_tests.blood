@@ -39,3 +39,21 @@ test "a rotated print's width comes back from its bounding box" {
         assert std.f64.abs(unrotated_width(box_w, box_h, degrees) - w) < 0.001
     }
 }
+
+test "decimals are short and keep their sign" {
+    for (x, text) in [
+        (0.0f64, "0"), (-3.5f64, "-3.5"), (12.0f64, "12"), (0.05f64, "0.05"), (1.0f64 / 3.0, "0.333333"),
+        (-0.0000001f64, "0"), (2.9999999f64, "3"), (123456.75f64, "123456.75"),
+    ] {
+        assert decimal(x) == text
+    }
+}
+
+test "the patched framework reads numbers like the standard library" {
+    for text in ["0", "-0.5", "390", "1234.5678901234567", "-17.299999237060547", "1.5e-7", "-2e+21", "1766899999999.9"] {
+        let read = web.Rect.parse(text).left
+        let exact = std.num.parse_f64(text)?
+        assert std.f64.abs(read - exact) <= std.f64.abs(exact) * 1e-14
+    }
+    assert web.Rect.parse("").left == 0.0
+}

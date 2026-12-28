@@ -1,0 +1,10 @@
+/// WebAssembly entry point for the island in a case study.
+Package {
+    name: "study_wasm"
+    src: "."
+    entry: "study_wasm.root"
+    deps: [Dep { name: "web", caps: [] }, Dep { name: "exports", caps: [] }, Dep { name: "pune", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

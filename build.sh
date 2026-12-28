@@ -6,13 +6,17 @@
 set -eu
 cd "$(dirname "$0")"
 
-# blood-web has no releases yet, so the build pins a commit.
+# blood-web has no releases yet, so the build pins a commit, plus a patch that makes islands smaller.
 BLOOD_WEB_REV=0cad9e775519704e4b986a0b8c9a15ffa6078bd4
-if [ "$(git -C .blood-web rev-parse HEAD 2>/dev/null || true)" != "$BLOOD_WEB_REV" ]; then
+patch=$PWD/patches/blood-web-short-number-parser.patch
+stamp="$BLOOD_WEB_REV $(cksum <"$patch")"
+if [ "$(cat .blood-web/.stamp 2>/dev/null || true)" != "$stamp" ]; then
   rm -rf .blood-web
   git init -q .blood-web
   git -C .blood-web fetch -q --depth 1 https://github.com/anomalyco/blood-web.git "$BLOOD_WEB_REV"
   git -C .blood-web checkout -q FETCH_HEAD
+  git -C .blood-web apply "$patch"
+  echo "$stamp" >.blood-web/.stamp
 fi
 
 export BLOOD_CALLS=off
@@ -38,8 +42,7 @@ tool() { blood build "$1.main" -o "target/$2"; }
 rm -f target/*.wasm target/resume target/site-build target/site-check
 builds=
 start() { quiet "$@" & builds="$builds $!"; }
-start pune-wasm wasm pune_wasm pune
-start sakuga-wasm wasm sakuga_wasm sakuga
+for island in desk about study lab; do start $island wasm ${island}_wasm $island; done
 start resume tool resume resume
 start builder tool builder site-build
 start site-check tool site_check site-check

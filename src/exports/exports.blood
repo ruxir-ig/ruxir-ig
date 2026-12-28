@@ -1,0 +1,62 @@
+/// The work behind the exports the browser calls. An island's own package names its state,
+/// message and functions; an exported function can't be generic.
+namespace exports
+
+pub fn open<S: std.Storable, M: std.Storable>(move state: S) -> u64 {
+    std.hot.box_new(web.IslandHost.new<S, M>(move state))
+}
+
+pub fn close<S: std.Storable, M: std.Storable>(handle: u64) -> u32 {
+    if std.hot.try_box_drop<web.IslandHost<S, M>>(handle) { 1u32 } else { 0u32 }
+}
+
+/// `resume` takes over the page's HTML. Otherwise the island is drawn from nothing.
+pub fn start<S: std.Storable, M: std.Storable>(
+    handle: u64,
+    resume: bool,
+    init: fn(mut S, mut web.Cmds<M>) -> (),
+    draw: fn(S, mut web.View<M>) -> (),
+    mut out: [u8],
+) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<S, M>>(handle) else { return 0u32 }
+    let n = if resume { h.resume_with(init, draw, mut out) } else { h.mount_with(init, draw, mut out) }
+    let _ = std.hot.try_box_put<web.IslandHost<S, M>>(handle, move h)
+    n
+}
+
+pub fn event<S: std.Storable, M: Copy + std.Storable>(
+    handle: u64,
+    slot: u32,
+    payload: [u8],
+    on: fn(mut S, move M, web.Event, mut web.Cmds<M>) -> bool,
+    draw: fn(S, mut web.View<M>) -> (),
+    mut out: [u8],
+) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<S, M>>(handle) else { return 0u32 }
+    let n = h.dispatch(slot, std.text.from_utf8_lossy(payload), on, draw, mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<S, M>>(handle, move h)
+    n
+}
+
+pub fn notify<S: std.Storable, M: std.Storable>(
+    handle: u64,
+    ev: web.HostEvent,
+    notify: fn(mut S, web.HostEvent, mut web.Cmds<M>) -> bool,
+    on: fn(mut S, move M, web.Event, mut web.Cmds<M>) -> bool,
+    draw: fn(S, mut web.View<M>) -> (),
+    mut out: [u8],
+) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<S, M>>(handle) else { return 0u32 }
+    h.cmds.clear()
+    let dirty = notify(mut h.state, ev, mut h.cmds)
+    let n = h.settle(dirty, on, draw, mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<S, M>>(handle, move h)
+    n
+}
+
+pub fn flush<S: std.Storable, M: std.Storable>(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<S, M>>(handle) else { return 0u32 }
+    let n = h.flush(mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<S, M>>(handle, move h)
+    n
+}

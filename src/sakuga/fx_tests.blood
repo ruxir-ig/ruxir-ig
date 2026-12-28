@@ -1,0 +1,37 @@
+namespace sakuga
+test "spring integrates a long frame in bounded steps and settles" {
+    let a = spring(0.0, 520.0, 17.0)
+    a.to = 1.0
+    let b = a
+    let _ = step(mut a, 0.032)
+    for _ in 0u64..4 { let _ = step(mut b, 0.008) }
+    assert abs(a.x - b.x) < 0.00001
+    for _ in 0u64..180 { let _ = step(mut a, 0.016) }
+    assert a.x == 1.0
+}
+
+test "easing clamps both endpoints and back overshoots" {
+    assert ease_in(-1.0) == 0.0 && ease_out(1.2) == 1.0
+    assert ease_in(0.5) == 0.125 && ease_out(0.5) == 0.875
+    assert back(0.6) > 1.0 && back(1.0) == 1.0
+}
+
+test "a particle seed reproduces the same geometry within its bounds" {
+    let a = 0xffffffffu32
+    let b = a
+    for _ in 0u64..512 {
+        let x = rnd(mut a, -1.0, 2.0)
+        assert x == rnd(mut b, -1.0, 2.0)
+        assert x >= -1.0 && x < 2.0
+    }
+}
+
+test "all six traces render once per palette" {
+    let g = web.Canvas2d.new()
+    let baked = [false; 12]
+    for word in [Word.Don, .Pon, .Gogo, .Shu, .Kachi, .Zuza] {
+        for original in [true, false] { draw_word(mut g, mut baked, word, original, 0.2, 120.0, 0.0) }
+    }
+    for ready in baked { assert ready }
+    assert g.encoded_len() > 10000
+}

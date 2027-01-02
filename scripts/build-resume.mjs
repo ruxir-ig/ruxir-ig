@@ -1,7 +1,4 @@
-import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import contact from '../src/data/contact.json' with { type: 'json' };
+import { copyFileSync, mkdirSync } from 'node:fs';
 
-const compiler = NodeCompiler.create({ inputs: { email: contact.email } });
 mkdirSync('public/resume', { recursive: true });
-writeFileSync('public/resume/ruchir-kalokhe.pdf', compiler.pdf({ mainFilePath: 'resume/main.typ' }));
+copyFileSync('resume/Ruchir-Kalokhe.pdf', 'public/resume/ruchir-kalokhe.pdf');

@@ -57,3 +57,4 @@ resume/main_research.pdf
 
 # Private build output
 resume/*.pdf
+!resume/Ruchir-Kalokhe.pdf
